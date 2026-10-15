@@ -144,19 +144,22 @@ exports.editCourse = async (req, res) => {
     }
 
     // If Thumbnail Image is found, update it
-    if (req.files) {
-      console.log("thumbnail update")
-      const thumbnail = req.files.thumbnailImage
-      const thumbnailImage = await uploadImageToCloudinary(
-        thumbnail,
-        process.env.FOLDER_NAME
-      )
-      course.thumbnail = thumbnailImage.secure_url
-    }
+    if (req.files && req.files.thumbnailImage) {
+  console.log("thumbnail update")
+
+  const thumbnail = req.files.thumbnailImage
+
+  const thumbnailImage = await uploadImageToCloudinary(
+    thumbnail,
+    process.env.FOLDER_NAME
+  )
+
+  course.thumbnail = thumbnailImage.secure_url
+}
 
     // Update only the fields that are present in the request body
     for (const key in updates) {
-      if (updates.hasOwnProperty(key)) {
+      if (Object.prototype.hasOwnProperty.call(updates, key))  {
         if (key === "tag" || key === "instructions") {
           course[key] = JSON.parse(updates[key])
         } else {

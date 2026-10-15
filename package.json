@@ -4,10 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-  "frontend": "npm start --prefix frontend",
-  "backend": "npm start --prefix server",
-  "dev": "concurrently \"npm run frontend\" \"npm run backend\""
-},
+    "frontend": "npm start --prefix frontend",
+    "backend": "npm start --prefix server",
+    "dev": "concurrently \"npm run frontend\" \"npm run backend\""
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/senlalit/EdTech-Platform.git"
@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/senlalit/EdTech-Platform#readme",
   "dependencies": {
-    "concurrently": "^10.0.5"
+    "concurrently": "^10.0.5",
+    "react-super-responsive-table": "^6.0.2"
   }
 }
