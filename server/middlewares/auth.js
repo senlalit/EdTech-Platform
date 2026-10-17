@@ -1,102 +1,104 @@
-const jwt = require("jsonwebtoken");
-require("dotenv").config();
-const User = require("../models/User");
 
-//auth
+const jwt = require("jsonwebtoken")
+require("dotenv").config()
+const User = require("../models/User")
+
+// Authentication middleware
 exports.auth = async (req, res, next) => {
-    try{
-        //extract token
-        const token = req.cookies?.token 
-                || req.body?.token 
-                || req.header("Authorization")?.replace("Bearer ", "");
-        //if token missing, then return response
-        if(!token) {
-            return res.status(401).json({
-                success:false,
-                message:'TOken is missing',
-            });
-        }
+  try {
+    const authHeader = req.header("Authorization")
 
-        //verify the token
-        try{
-            const decode =  jwt.verify(token, process.env.JWT_SECRET);
-            console.log(decode);
-            req.user = decode;
-        }
-       catch(err) {
+    const token =
+      req.cookies?.token ||
+      req.body?.token ||
+      authHeader?.replace(/^Bearer\s+/i, "").trim()
 
-    return res.status(401).json({
-        success:false,
-        message:'token is invalid',
-    });
-}
-        next();
-    }
-   catch(error) {  
-    
-    return res.status(401).json({
-        success:false,
-        message:'Something went wrong while validating the token',
-    });
-}
-}
-
-//isStudent
-exports.isStudent = async (req, res, next) => {
- try{
-        if(req.user.accountType !== "Student") {
-            return res.status(401).json({
-                success:false,
-                message:'This is a protected route for Students only',
-            });
-        }
-        next();
- }
- catch(error) {
-    return res.status(500).json({
-        success:false,
-        message:'User role cannot be verified, please try again'
+    console.log("AUTH DEBUG:", {
+      path: req.originalUrl,
+      authorizationHeaderPresent: Boolean(authHeader),
+      tokenPresent: Boolean(token),
+      jwtSecretConfigured: Boolean(process.env.JWT_SECRET),
     })
- }
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Token is missing",
+      })
+    }
+
+    if (!process.env.JWT_SECRET) {
+      console.error("AUTH ERROR: JWT_SECRET is not configured")
+
+      return res.status(500).json({
+        success: false,
+        message: "Server authentication configuration error",
+      })
+    }
+
+    let decoded
+
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET)
+    } catch (error) {
+      console.error("JWT VERIFICATION ERROR:", error.name, error.message)
+
+      return res.status(401).json({
+        success: false,
+        message: "Token is invalid or expired",
+      })
+    }
+
+    req.user = decoded
+
+    console.log("AUTHENTICATED USER:", {
+      userId: decoded.id || decoded._id,
+      accountType: decoded.accountType,
+    })
+
+    return next()
+  } catch (error) {
+    console.error("AUTH MIDDLEWARE ERROR:", error.message)
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong while validating the token",
+    })
+  }
 }
 
+// Student authorization
+exports.isStudent = (req, res, next) => {
+  if (req.user?.accountType !== "Student") {
+    return res.status(403).json({
+      success: false,
+      message: "This route is restricted to students",
+    })
+  }
 
-//isInstructor
-exports.isInstructor = async (req, res, next) => {
-    try{
-           if(req.user.accountType !== "Instructor") {
-               return res.status(401).json({
-                   success:false,
-                   message:'This is a protected route for Instructor only',
-               });
-           }
-           next();
-    }
-    catch(error) {
-       return res.status(500).json({
-           success:false,
-           message:'User role cannot be verified, please try again'
-       })
-    }
-   }
+  next()
+}
 
+// Instructor authorization
+exports.isInstructor = (req, res, next) => {
+  if (req.user?.accountType !== "Instructor") {
+    return res.status(403).json({
+      success: false,
+      message: "This route is restricted to instructors",
+    })
+  }
 
-//isAdmin
-exports.isAdmin = async (req, res, next) => {
-    try{    
-           console.log("Printing AccountType ", req.user.accountType);
-           if(req.user.accountType !== "Admin") {
-               return res.status(401).json({
-                   success:false,
-                   message:'This is a protected route for Admin only',
-               });
-           }
-           next();
-    }
-    catch(error) {
-       return res.status(500).json({
-           success:false,
-           message:'User role cannot be verified, please try again'
-       })
-    }
-   }
+  next()
+}
+
+// Admin authorization
+exports.isAdmin = (req, res, next) => {
+  if (req.user?.accountType !== "Admin") {
+    return res.status(403).json({
+      success: false,
+      message: "This route is restricted to administrators",
+    })
+  }
+
+  next()
+}

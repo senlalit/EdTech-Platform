@@ -1,8 +1,7 @@
-// Import the required modules
+
 const express = require("express")
 const router = express.Router()
 
-// Course Controllers
 const {
   createCourse,
   getAllCourses,
@@ -13,88 +12,114 @@ const {
   deleteCourse,
 } = require("../controllers/Course")
 
-// Category Controllers 
 const {
   showAllCategories,
   createCategory,
   categoryPageDetails,
-} = require("../controllers/Category") 
+} = require("../controllers/Category")
 
-// Section Controllers
 const {
   createSection,
   updateSection,
   deleteSection,
-} = require("../controllers/Section") 
+} = require("../controllers/Section")
 
-// Sub-Section Controllers
 const {
   createSubSection,
   updateSubSection,
   deleteSubSection,
 } = require("../controllers/Subsection")
 
-// Rating Controllers
 const {
   createRating,
   getAverageRating,
   getAllRating,
+  getUserCourseReview,
 } = require("../controllers/RatingAndReview")
 
-// Middlewares
 const {
   auth,
   isInstructor,
   isStudent,
   isAdmin,
-} = require("../middlewares/auth") 
+} = require("../middlewares/auth")
 
-// Course Routes
-router.post("/createCourse", auth, isInstructor, createCourse) 
-router.post("/editCourse", auth, isInstructor, editCourse) 
+// Validate every handler before registering routes
+const handlers = {
+  createCourse,
+  getAllCourses,
+  getCourseDetails,
+  getFullCourseDetails,
+  editCourse,
+  getInstructorCourses,
+  deleteCourse,
+  showAllCategories,
+  createCategory,
+  categoryPageDetails,
+  createSection,
+  updateSection,
+  deleteSection,
+  createSubSection,
+  updateSubSection,
+  deleteSubSection,
+  createRating,
+  getAverageRating,
+  getAllRating,
+  getUserCourseReview,
+  auth,
+  isInstructor,
+  isStudent,
+  isAdmin,
+}
 
+const invalidHandlers = Object.entries(handlers)
+  .filter(([, handler]) => typeof handler !== "function")
+  .map(([name]) => name)
+
+if (invalidHandlers.length > 0) {
+  throw new Error(
+    `Course routes: These handlers are missing or invalid: ${invalidHandlers.join(", ")}`
+  )
+}
+
+// Course routes
+router.post("/createCourse", auth, isInstructor, createCourse)
+router.post("/editCourse", auth, isInstructor, editCourse)
 router.get("/getAllCourses", getAllCourses)
 router.post("/getCourseDetails", getCourseDetails)
+router.get("/getInstructorCourses", auth, isInstructor, getInstructorCourses)
 
-router.get(
-  "/getInstructorCourses",
-  auth,
-  isInstructor,
-  getInstructorCourses
-)
+// Students can access full course details for learning
+router.post("/getFullCourseDetails", auth, isStudent, getFullCourseDetails)
 
-router.post(
-  "/getFullCourseDetails",
-  auth,
-  isInstructor,
-  getFullCourseDetails
-)
+router.delete("/deleteCourse", auth, isInstructor, deleteCourse)
 
-router.delete(
-  "/deleteCourse",
-  auth,
-  isInstructor,
-  deleteCourse
-)
-
-// Section Routes
+// Section routes
 router.post("/addSection", auth, isInstructor, createSection)
 router.post("/updateSection", auth, isInstructor, updateSection)
 router.post("/deleteSection", auth, isInstructor, deleteSection)
 
-// Sub-Section Routes
+// Subsection routes
 router.post("/addSubSection", auth, isInstructor, createSubSection)
 router.post("/updateSubSection", auth, isInstructor, updateSubSection)
 router.post("/deleteSubSection", auth, isInstructor, deleteSubSection)
 
-// Category Routes 
-router.post("/createCategory", auth, isAdmin, createCategory) 
-router.get("/showAllCategories", showAllCategories) 
-router.post("/getCategoryPageDetails", categoryPageDetails) 
+// Category routes
+router.post("/createCategory", auth, isAdmin, createCategory)
+router.get("/showAllCategories", showAllCategories)
+router.post("/getCategoryPageDetails", categoryPageDetails)
 
-// Rating and Review Routes 
-router.post("/createRating", auth, isStudent, createRating) 
-router.get("/getAverageRating", getAverageRating) 
-router.get("/getReviews", getAllRating) 
+// Rating and review routes
+router.post("/createRating", auth, isStudent, createRating)
 
-module.exports = router 
+router.get(
+  "/getUserCourseReview/:courseId",
+  auth,
+  isStudent,
+  getUserCourseReview
+)
+
+router.get("/getAverageRating", getAverageRating)
+router.get("/getReviews", getAllRating)
+
+module.exports = router

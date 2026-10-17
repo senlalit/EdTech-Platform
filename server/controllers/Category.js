@@ -1,28 +1,36 @@
+
 const Category = require("../models/Category")
 
 function getRandomInt(max) {
   return Math.floor(Math.random() * max)
 }
+
 exports.createCategory = async (req, res) => {
   try {
     const { name, description } = req.body
-    if (!name) {
-      return res
-        .status(400)
-        .json({ success: false, message: "All fields are required" })
+
+    if (!name || !description) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required",
+      })
     }
-    const CategorysDetails = await Category.create({
-      name: name,
-      description: description,
+
+    const categoryDetails = await Category.create({
+      name,
+      description,
     })
-    console.log(CategorysDetails)
-    return res.status(200).json({
+
+    return res.status(201).json({
       success: true,
-      message: "Categorys Created Successfully",
+      message: "Category created successfully",
+      data: categoryDetails,
     })
   } catch (error) {
+    console.error("CREATE CATEGORY ERROR:", error)
+
     return res.status(500).json({
-      success: true,
+      success: false,
       message: error.message,
     })
   }
@@ -30,12 +38,15 @@ exports.createCategory = async (req, res) => {
 
 exports.showAllCategories = async (req, res) => {
   try {
-    const allCategorys = await Category.find()
-    res.status(200).json({
+    const allCategories = await Category.find()
+
+    return res.status(200).json({
       success: true,
-      data: allCategorys,
+      data: allCategories,
     })
   } catch (error) {
+    console.error("SHOW ALL CATEGORIES ERROR:", error)
+
     return res.status(500).json({
       success: false,
       message: error.message,
@@ -47,59 +58,74 @@ exports.categoryPageDetails = async (req, res) => {
   try {
     const { categoryId } = req.body
 
-    // Get courses for the specified category
+    if (!categoryId) {
+      return res.status(400).json({
+        success: false,
+        message: "Category ID is required",
+      })
+    }
+
     const selectedCategory = await Category.findById(categoryId)
       .populate({
         path: "courses",
         match: { status: "Published" },
-        populate: "ratingAndReviews",
+        populate: {
+          path: "ratingAndReviews",
+        },
       })
       .exec()
 
-    console.log("SELECTED COURSE", selectedCategory)
-    // Handle the case when the category is not found
     if (!selectedCategory) {
-      console.log("Category not found.")
-      return res
-        .status(404)
-        .json({ success: false, message: "Category not found" })
-    }
-    // Handle the case when there are no courses
-    if (selectedCategory.courses.length === 0) {
-      console.log("No courses found for the selected category.")
       return res.status(404).json({
         success: false,
-        message: "No courses found for the selected category.",
+        message: "Category not found",
       })
     }
 
-    // Get courses for other categories
+    if (selectedCategory.courses.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "No published courses found for this category",
+      })
+    }
+
     const categoriesExceptSelected = await Category.find({
       _id: { $ne: categoryId },
     })
-    let differentCategory = await Category.findOne(
-      categoriesExceptSelected[getRandomInt(categoriesExceptSelected.length)]
-        ._id
-    )
-      .populate({
-        path: "courses",
-        match: { status: "Published" },
-      })
-      .exec()
-    console.log()
-    // Get top-selling courses across all categories
+
+    let differentCategory = null
+
+    if (categoriesExceptSelected.length > 0) {
+      const randomIndex = getRandomInt(
+        categoriesExceptSelected.length
+      )
+
+      const randomCategory = categoriesExceptSelected[randomIndex]
+
+      differentCategory = await Category.findById(randomCategory._id)
+        .populate({
+          path: "courses",
+          match: { status: "Published" },
+        })
+        .exec()
+    }
+
     const allCategories = await Category.find()
       .populate({
         path: "courses",
         match: { status: "Published" },
       })
       .exec()
-    const allCourses = allCategories.flatMap((category) => category.courses)
+
+    const allCourses = allCategories.flatMap(
+      (category) => category.courses
+    )
+
     const mostSellingCourses = allCourses
-      .sort((a, b) => b.sold - a.sold)
+      .sort((a, b) => (b.sold || 0) - (a.sold || 0))
       .slice(0, 10)
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       data: {
         selectedCategory,
@@ -108,6 +134,8 @@ exports.categoryPageDetails = async (req, res) => {
       },
     })
   } catch (error) {
+    console.error("CATEGORY PAGE DETAILS ERROR:", error)
+
     return res.status(500).json({
       success: false,
       message: "Internal server error",
