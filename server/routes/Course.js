@@ -10,6 +10,7 @@ const {
   editCourse,
   getInstructorCourses,
   deleteCourse,
+  updateCourseProgress,
 } = require("../controllers/Course")
 
 const {
@@ -34,7 +35,6 @@ const {
   createRating,
   getAverageRating,
   getAllRating,
-  getUserCourseReview,
 } = require("../controllers/RatingAndReview")
 
 const {
@@ -44,7 +44,7 @@ const {
   isAdmin,
 } = require("../middlewares/auth")
 
-// Validate every handler before registering routes
+// Validate route handlers
 const handlers = {
   createCourse,
   getAllCourses,
@@ -53,6 +53,7 @@ const handlers = {
   editCourse,
   getInstructorCourses,
   deleteCourse,
+  updateCourseProgress,
   showAllCategories,
   createCategory,
   categoryPageDetails,
@@ -65,7 +66,6 @@ const handlers = {
   createRating,
   getAverageRating,
   getAllRating,
-  getUserCourseReview,
   auth,
   isInstructor,
   isStudent,
@@ -78,7 +78,7 @@ const invalidHandlers = Object.entries(handlers)
 
 if (invalidHandlers.length > 0) {
   throw new Error(
-    `Course routes: These handlers are missing or invalid: ${invalidHandlers.join(", ")}`
+    `Course routes: Missing or invalid handlers: ${invalidHandlers.join(", ")}`
   )
 }
 
@@ -88,11 +88,16 @@ router.post("/editCourse", auth, isInstructor, editCourse)
 router.get("/getAllCourses", getAllCourses)
 router.post("/getCourseDetails", getCourseDetails)
 router.get("/getInstructorCourses", auth, isInstructor, getInstructorCourses)
-
-// Students can access full course details for learning
 router.post("/getFullCourseDetails", auth, isStudent, getFullCourseDetails)
-
 router.delete("/deleteCourse", auth, isInstructor, deleteCourse)
+
+// Course progress
+router.post(
+  "/updateCourseProgress",
+  auth,
+  isStudent,
+  updateCourseProgress
+)
 
 // Section routes
 router.post("/addSection", auth, isInstructor, createSection)
@@ -111,14 +116,6 @@ router.post("/getCategoryPageDetails", categoryPageDetails)
 
 // Rating and review routes
 router.post("/createRating", auth, isStudent, createRating)
-
-router.get(
-  "/getUserCourseReview/:courseId",
-  auth,
-  isStudent,
-  getUserCourseReview
-)
-
 router.get("/getAverageRating", getAverageRating)
 router.get("/getReviews", getAllRating)
 

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react"
 import { BsChevronDown } from "react-icons/bs"
 import { IoIosArrowBack } from "react-icons/io"
@@ -44,15 +43,17 @@ export default function VideoDetailsSidebar({ setReviewModal }) {
       try {
         const result = await getUserCourseReview(currentCourseId, token)
 
-        if (active) {
-          setHasReviewed(Boolean(result?.hasReviewed))
+        if (!active) return
+
+        // Update the status only when the API returns a valid result.
+        if (typeof result?.hasReviewed === "boolean") {
+          setHasReviewed(result.hasReviewed)
+        } else {
+          console.warn("Review status was not returned by the API:", result)
         }
       } catch (error) {
         console.error("CHECK EXISTING REVIEW ERROR:", error)
-
-        if (active) {
-          setHasReviewed(false)
-        }
+        // Preserve the previous status if the request fails.
       } finally {
         if (active) {
           setCheckingReview(false)

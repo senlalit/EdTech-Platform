@@ -22,44 +22,27 @@ exports.capturePayment = async (req, res) => {
     const { courses } = req.body
     const userId = req.user?.id || req.user?._id
 
-    console.log("CAPTURE PAYMENT REQUEST:", {
-      courses,
-      userId: userId?.toString(),
-      isCoursesArray: Array.isArray(courses),
-    })
-
-    if (!Array.isArray(courses) || courses.length === 0) {
+    if (!Array.isArray(courses) || courses.length === 0 || !userId) {
       return res.status(400).json({
         success: false,
-        message: "Please provide at least one course ID",
+        message: "Please provide valid course IDs and authenticate",
       })
     }
 
-    if (!userId) {
-      return res.status(401).json({
+    if (
+      courses.some((id) => !mongoose.Types.ObjectId.isValid(id)) ||
+      new Set(courses.map(String)).size !== courses.length
+    ) {
+      return res.status(400).json({
         success: false,
-        message: "User authentication required",
+        message: "Invalid or duplicate course IDs",
       })
     }
 
     let totalAmount = 0
 
     for (const courseId of courses) {
-      if (!mongoose.Types.ObjectId.isValid(courseId)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid course ID: ${courseId}`,
-        })
-      }
-
       const course = await Course.findById(courseId)
-
-      console.log("PAYMENT DEBUG:", {
-        courseId,
-        courseFound: Boolean(course),
-        courseName: course?.courseName,
-        coursePrice: course?.price,
-      })
 
       if (!course) {
         return res.status(404).json({
@@ -69,7 +52,7 @@ exports.capturePayment = async (req, res) => {
       }
 
       const alreadyEnrolled = (course.studentsEnrolled || []).some(
-        (studentId) => studentId.toString() === userId.toString()
+        (id) => id.toString() === userId.toString()
       )
 
       if (alreadyEnrolled) {
@@ -84,7 +67,7 @@ exports.capturePayment = async (req, res) => {
       if (!Number.isFinite(price) || price <= 0) {
         return res.status(400).json({
           success: false,
-          message: `Course price must be greater than zero: ${course.courseName}`,
+          message: `Invalid price for ${course.courseName}`,
         })
       }
 
@@ -95,6 +78,10 @@ exports.capturePayment = async (req, res) => {
       amount: Math.round(totalAmount * 100),
       currency: "INR",
       receipt: `receipt_${Date.now()}`,
+      notes: {
+        userId: userId.toString(),
+        courseIds: courses.map(String).sort().join(","),
+      },
     }
 
     const paymentResponse = await instance.orders.create(options)
@@ -113,7 +100,7 @@ exports.capturePayment = async (req, res) => {
   }
 }
 
-// Verify payment
+// Verify payment before enrollment
 exports.verifyPayment = async (req, res) => {
   try {
     const {
@@ -139,6 +126,16 @@ exports.verifyPayment = async (req, res) => {
       })
     }
 
+    if (
+      courses.some((id) => !mongoose.Types.ObjectId.isValid(id)) ||
+      new Set(courses.map(String)).size !== courses.length
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or duplicate course IDs",
+      })
+    }
+
     if (!process.env.RAZORPAY_SECRET) {
       return res.status(500).json({
         success: false,
@@ -146,6 +143,7 @@ exports.verifyPayment = async (req, res) => {
       })
     }
 
+    // Verify Razorpay signature.
     const body = `${razorpay_order_id}|${razorpay_payment_id}`
 
     const expectedSignature = crypto
@@ -153,12 +151,25 @@ exports.verifyPayment = async (req, res) => {
       .update(body)
       .digest("hex")
 
-    const signatureBuffer = Buffer.from(razorpay_signature, "hex")
+    // Do not reject based on an additional regex check.
+    // Compare the supplied signature with the expected HMAC.
+    let signatureBuffer
+
+    try {
+      signatureBuffer = Buffer.from(razorpay_signature, "hex")
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "Payment signature verification failed",
+      })
+    }
+
     const expectedBuffer = Buffer.from(expectedSignature, "hex")
 
     if (
       signatureBuffer.length !== expectedBuffer.length ||
-      !crypto.timingSafeEqual(signatureBuffer, expectedBuffer)
+      !crypto.timingSafeEqual(signatureBuffer, expectedBuffer) ||
+      signatureBuffer.toString("hex") !== razorpay_signature.toLowerCase()
     ) {
       return res.status(400).json({
         success: false,
@@ -166,6 +177,73 @@ exports.verifyPayment = async (req, res) => {
       })
     }
 
+    // Verify the order and payment directly with Razorpay.
+    const [order, payment] = await Promise.all([
+      instance.orders.fetch(razorpay_order_id),
+      instance.payments.fetch(razorpay_payment_id),
+    ])
+
+    if (
+      order.id !== razorpay_order_id ||
+      payment.id !== razorpay_payment_id ||
+      payment.order_id !== razorpay_order_id ||
+      payment.status !== "captured" ||
+      payment.captured !== true ||
+      order.currency !== "INR" ||
+      payment.currency !== "INR" ||
+      payment.amount !== order.amount
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment status or order details do not match",
+      })
+    }
+
+    // Confirm that this order belongs to this student and course selection.
+    const orderCourseIds = (order.notes?.courseIds || "")
+      .split(",")
+      .filter(Boolean)
+      .sort()
+
+    const requestedCourseIds = courses.map(String).sort()
+
+    if (
+      order.notes?.userId !== userId.toString() ||
+      JSON.stringify(orderCourseIds) !==
+        JSON.stringify(requestedCourseIds)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Order does not match this student or course selection",
+      })
+    }
+
+    // Verify the amount against server-side course prices.
+    const expectedCourses = await Course.find({
+      _id: { $in: requestedCourseIds },
+    })
+
+    if (
+      expectedCourses.length !== requestedCourseIds.length ||
+      expectedCourses.some(
+        (course) =>
+          !Number.isFinite(Number(course.price)) ||
+          Number(course.price) <= 0
+      ) ||
+      Math.round(
+        expectedCourses.reduce(
+          (total, course) => total + Number(course.price),
+          0
+        ) * 100
+      ) !== order.amount
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Order amount does not match the selected courses",
+      })
+    }
+
+    // Enroll only after successful verification.
     await enrollStudents(courses, userId)
 
     return res.status(200).json({
@@ -229,79 +307,79 @@ exports.sendPaymentSuccessEmail = async (req, res) => {
   }
 }
 
-// Enroll student after verified payment
+// Enroll student and keep enrollment/progress references synchronized.
 const enrollStudents = async (courses, userId) => {
-  for (const courseId of courses) {
-    if (!mongoose.Types.ObjectId.isValid(courseId)) {
-      throw new Error(`Invalid course ID: ${courseId}`)
-    }
+  const student = await User.findById(userId)
 
+  if (!student) {
+    throw new Error(`Student not found: ${userId}`)
+  }
+
+  for (const courseId of courses) {
     const course = await Course.findById(courseId)
 
     if (!course) {
       throw new Error(`Course not found: ${courseId}`)
     }
 
-    const student = await User.findById(userId)
-
-    if (!student) {
-      throw new Error(`Student not found: ${userId}`)
-    }
-
-    // Correct schema field: studentsEnrolled
-    const alreadyEnrolled = (course.studentsEnrolled || []).some(
-      (studentId) => studentId.toString() === userId.toString()
+    // Add student to course enrollment list without duplicates.
+    await Course.updateOne(
+      { _id: course._id },
+      { $addToSet: { studentsEnrolled: student._id } }
     )
 
-    if (alreadyEnrolled) {
-      // Keep the User document consistent if enrollment already exists.
-      await User.findByIdAndUpdate(userId, {
-        $addToSet: { courses: course._id },
-      })
+    // Add course to student's course list without duplicates.
+    await User.updateOne(
+      { _id: student._id },
+      { $addToSet: { courses: course._id } }
+    )
 
-      continue
-    }
-
-    const courseProgress = await CourseProgress.create({
+    // Reuse an existing progress record if one exists.
+    let progress = await CourseProgress.findOne({
+      userId: student._id,
       courseID: course._id,
-      userId,
-      completedVideos: [],
     })
 
-    await Course.findByIdAndUpdate(course._id, {
-      $addToSet: { studentsEnrolled: userId },
-    })
+    if (!progress) {
+      try {
+        progress = await CourseProgress.create({
+          userId: student._id,
+          courseID: course._id,
+          completedVideos: [],
+        })
+      } catch (error) {
+        if (error.code !== 11000) throw error
 
-    const enrolledStudent = await User.findByIdAndUpdate(
-      userId,
-      {
-        $addToSet: {
-          courses: course._id,
-          courseProgress: courseProgress._id,
-        },
-      },
-      { new: true }
-    )
+        // Another request may have created the record concurrently.
+        progress = await CourseProgress.findOne({
+          userId: student._id,
+          courseID: course._id,
+        })
 
-    if (!enrolledStudent) {
-      throw new Error(`Could not update student enrollment: ${userId}`)
+        if (!progress) throw error
+      }
     }
 
-    console.log("ENROLLMENT SAVED:", {
+    // Ensure the student references the progress record.
+    await User.updateOne(
+      { _id: student._id },
+      { $addToSet: { courseProgress: progress._id } }
+    )
+
+    console.log("ENROLLMENT SYNC COMPLETE:", {
+      userId: student._id.toString(),
       courseId: course._id.toString(),
-      userId: userId.toString(),
-      enrolled: (course.studentsEnrolled || []).some(
-        (id) => id.toString() === userId.toString()
-      ),
+      progressId: progress._id.toString(),
     })
 
+    // Email failure must not undo enrollment.
     try {
       await mailSender(
-        enrolledStudent.email,
+        student.email,
         `Successfully Enrolled into ${course.courseName}`,
         courseEnrollmentEmail(
           course.courseName,
-          `${enrolledStudent.firstName} ${enrolledStudent.lastName}`
+          `${student.firstName} ${student.lastName}`
         )
       )
     } catch (emailError) {

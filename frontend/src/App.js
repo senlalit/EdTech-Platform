@@ -30,6 +30,7 @@ import Catalog from "./pages/Catalog"
 import CourseDetails from "./pages/CourseDetails"
 import ViewCourse from "./pages/ViewCourse"
 import VideoDetails from "./components/core/ViewCourse/VideoDetails"
+import Instructor from "./components/core/Dashboard/InstructorDashboard/Instructor";
 
 import { ACCOUNT_TYPE } from "./utils/constants"
 
@@ -93,6 +94,7 @@ function App() {
 
           {user?.accountType === ACCOUNT_TYPE.INSTRUCTOR && (
             <>
+             <Route path="/dashboard/instructor" element={<Instructor />} />
               <Route path="/dashboard/add-course" element={<AddCourse />} />
               <Route path="/dashboard/my-courses" element={<MyCourses />} />
               <Route

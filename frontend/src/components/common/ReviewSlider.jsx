@@ -1,92 +1,121 @@
-import React, { useEffect, useState } from "react"
-import ReactStars from "react-rating-stars-component"
-// Import Swiper React components
-import { Swiper, SwiperSlide } from "swiper/react"
 
-// Import Swiper styles
+import { useEffect, useState } from "react"
+import ReactStars from "react-rating-stars-component"
+import { Swiper, SwiperSlide } from "swiper/react"
+import { Autoplay, FreeMode, Pagination } from "swiper/modules"
+import { FaStar } from "react-icons/fa"
+
 import "swiper/css"
 import "swiper/css/free-mode"
 import "swiper/css/pagination"
 import "../../App.css"
-// Icons
-import { FaStar } from "react-icons/fa"
-// Import required modules
-import { Autoplay, FreeMode, Pagination } from "swiper"
 
-// Get apiFunction and the endpoint
 import { apiConnector } from "../../services/apiconnector"
 import { ratingsEndpoints } from "../../services/apis"
 
 function ReviewSlider() {
   const [reviews, setReviews] = useState([])
+  const [loading, setLoading] = useState(true)
   const truncateWords = 15
 
   useEffect(() => {
-    ;(async () => {
-      const { data } = await apiConnector(
-        "GET",
-        ratingsEndpoints.REVIEWS_DETAILS_API
-      )
-      if (data?.success) {
-        setReviews(data?.data)
+    let active = true
+
+    const fetchReviews = async () => {
+      try {
+        const { data } = await apiConnector(
+          "GET",
+          ratingsEndpoints.REVIEWS_DETAILS_API
+        )
+
+        if (active && data?.success && Array.isArray(data.data)) {
+          setReviews(data.data)
+        }
+      } catch (error) {
+        console.error("FETCH REVIEWS ERROR:", error)
+      } finally {
+        if (active) setLoading(false)
       }
-    })()
+    }
+
+    fetchReviews()
+
+    return () => {
+      active = false
+    }
   }, [])
 
-  // console.log(reviews)
+  if (loading || reviews.length === 0) return null
 
   return (
-    <div className="text-white">
-      <div className="my-[50px] h-[184px] max-w-maxContentTab lg:max-w-maxContent">
+    <div className="my-[50px] w-full min-w-0 text-white">
+      <div className="mx-auto w-full max-w-maxContentTab lg:max-w-maxContent">
         <Swiper
-          slidesPerView={4}
-          spaceBetween={25}
-          loop={true}
-          freeMode={true}
+          slidesPerView={1}
+          spaceBetween={20}
+          loop={reviews.length > 4}
+          freeMode
           autoplay={{
             delay: 2500,
             disableOnInteraction: false,
           }}
+          pagination={{ clickable: true }}
           modules={[FreeMode, Pagination, Autoplay]}
-          className="w-full "
+          className="review-swiper w-full"
+          breakpoints={{
+            640: { slidesPerView: 2, spaceBetween: 20 },
+            1024: { slidesPerView: 3, spaceBetween: 24 },
+            1280: { slidesPerView: 4, spaceBetween: 25 },
+          }}
         >
-          {reviews.map((review, i) => {
+          {reviews.map((review) => {
+            const reviewText = review?.review || ""
+            const words = reviewText.split(/\s+/)
+
+            const displayReview =
+              words.length > truncateWords
+                ? `${words.slice(0, truncateWords).join(" ")} ...`
+                : reviewText
+
             return (
-              <SwiperSlide key={i}>
-                <div className="flex flex-col gap-3 bg-richblack-800 p-3 text-[14px] text-richblack-25">
-                  <div className="flex items-center gap-4">
+              <SwiperSlide key={review._id} className="h-auto">
+                <div className="flex min-h-[190px] w-full flex-col gap-3 rounded-lg bg-richblack-800 p-4 text-sm text-richblack-25">
+                  <div className="flex min-w-0 items-center gap-3">
                     <img
                       src={
-                        review?.user?.image
-                          ? review?.user?.image
-                          : `https://api.dicebear.com/5.x/initials/svg?seed=${review?.user?.firstName} ${review?.user?.lastName}`
+                        review?.user?.image ||
+                        `https://api.dicebear.com/5.x/initials/svg?seed=${encodeURIComponent(
+                          `${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"
+                        )}`
                       }
-                      alt=""
-                      className="h-9 w-9 rounded-full object-cover"
+                      alt="Student profile"
+                      className="h-10 w-10 shrink-0 rounded-full object-cover"
                     />
-                    <div className="flex flex-col">
-                      <h1 className="font-semibold text-richblack-5">{`${review?.user?.firstName} ${review?.user?.lastName}`}</h1>
-                      <h2 className="text-[12px] font-medium text-richblack-500">
-                        {review?.course?.courseName}
-                      </h2>
+
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-semibold text-richblack-5">
+                        {`${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"}
+                      </h3>
+
+                      <p className="truncate text-xs text-richblack-300">
+                        {review?.course?.courseName || "Course"}
+                      </p>
                     </div>
                   </div>
-                  <p className="font-medium text-richblack-25">
-                    {review?.review.split(" ").length > truncateWords
-                      ? `${review?.review
-                          .split(" ")
-                          .slice(0, truncateWords)
-                          .join(" ")} ...`
-                      : `${review?.review}`}
+
+                  <p className="break-words leading-6 text-richblack-25">
+                    {displayReview}
                   </p>
-                  <div className="flex items-center gap-2 ">
-                    <h3 className="font-semibold text-yellow-100">
-                      {review.rating.toFixed(1)}
-                    </h3>
+
+                  <div className="mt-auto flex items-center gap-2">
+                    <span className="font-semibold text-yellow-100">
+                      {Number(review?.rating || 0).toFixed(1)}
+                    </span>
+
                     <ReactStars
                       count={5}
-                      value={review.rating}
-                      size={20}
+                      value={Number(review?.rating) || 0}
+                      size={18}
                       edit={false}
                       activeColor="#ffd700"
                       emptyIcon={<FaStar />}
@@ -97,7 +126,6 @@ function ReviewSlider() {
               </SwiperSlide>
             )
           })}
-          {/* <SwiperSlide>Slide 1</SwiperSlide> */}
         </Swiper>
       </div>
     </div>

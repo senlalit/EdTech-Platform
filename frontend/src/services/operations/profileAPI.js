@@ -63,3 +63,29 @@ export async function getUserEnrolledCourses(token) {
   toast.dismiss(toastId)
   return result
 }
+
+export async function getInstructorData(token) {
+  try {
+    const response = await apiConnector(
+      "GET",
+      `${process.env.REACT_APP_BASE_URL}/profile/instructorDashboard`,
+      null,
+      {
+        Authorization: `Bearer ${token}`,
+      }
+    )
+
+    if (!response?.data) {
+      throw new Error("Could not fetch instructor dashboard data")
+    }
+
+    return response.data.courses || []
+  } catch (error) {
+    console.error("GET INSTRUCTOR DATA API ERROR:", error)
+    toast.error(
+      error.response?.data?.message ||
+        "Could not fetch instructor dashboard data"
+    )
+    return []
+  }
+}
