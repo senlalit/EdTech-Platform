@@ -18,14 +18,23 @@ const PORT = process.env.PORT || 4000;
 
 //database connect
 database.connect();
+const allowedOrigins = [
+	"https://studynotion-lalit.vercel.app",
+	"http://localhost:3000",
+	process.env.FRONTEND_URL,
+].filter(Boolean);
+
 //middlewares
 app.use(express.json());
 app.use(cookieParser());
 app.use(
 	cors({
 		origin: (origin, callback) => {
-			// Allow requests from localhost and any Vercel preview/production origin
-			callback(null, true);
+			if (!origin || allowedOrigins.includes(origin)) {
+				callback(null, true);
+			} else {
+				callback(new Error("Not allowed by CORS"));
+			}
 		},
 		credentials: true,
 	})
@@ -46,9 +55,13 @@ app.use("/api/v1/profile", profileRoutes);
 app.use("/api/v1/course", courseRoutes);
 app.use("/api/v1/payment", paymentRoutes);
 
+// Route aliases for backward compatibility without /api/v1
+app.use("/auth", userRoutes);
+app.use("/profile", profileRoutes);
+app.use("/course", courseRoutes);
+app.use("/payment", paymentRoutes);
 
-//def route
-
+//def route and health checks
 app.get("/", (req, res) => {
 	return res.json({
 		success:true,
@@ -56,9 +69,27 @@ app.get("/", (req, res) => {
 	});
 });
 
-app.listen(PORT, () => {
-	console.log(`App is running at ${PORT}`)
+app.get("/api/v1/health", (req, res) => {
+	return res.json({
+		success: true,
+		message: "Server is healthy",
+		timestamp: new Date().toISOString(),
+	});
 });
+
+app.get("/health", (req, res) => {
+	return res.json({
+		success: true,
+		message: "Server is healthy",
+		timestamp: new Date().toISOString(),
+	});
+});
+
+if (require.main === module) {
+	app.listen(PORT, () => {
+		console.log(`App is running at ${PORT}`);
+	});
+}
 
 module.exports = app;
 

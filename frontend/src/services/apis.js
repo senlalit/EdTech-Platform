@@ -1,4 +1,28 @@
-const BASE_URL = process.env.REACT_APP_BASE_URL || "/api/v1"
+// Centrally resolve the API base URL with /api/v1 prefix
+const getBaseUrl = () => {
+  let envUrl = process.env.REACT_APP_BASE_URL
+
+  // In production, never fall back to localhost
+  if (!envUrl) {
+    if (process.env.NODE_ENV === "production") {
+      envUrl = "https://ed-tech-platform-liart.vercel.app/api/v1"
+    } else {
+      envUrl = "http://localhost:4000/api/v1"
+    }
+  }
+
+  // Trim whitespace and remove trailing slashes to avoid accidental double slashes
+  let cleanUrl = envUrl.trim().replace(/\/+$/, "")
+
+  // Ensure /api/v1 prefix is present centrally
+  if (!cleanUrl.endsWith("/api/v1")) {
+    cleanUrl = `${cleanUrl}/api/v1`
+  }
+
+  return cleanUrl
+}
+
+const BASE_URL = getBaseUrl()
 
 // AUTH ENDPOINTS
 export const endpoints = {
@@ -13,6 +37,7 @@ export const endpoints = {
 export const profileEndpoints = {
   GET_USER_DETAILS_API: BASE_URL + "/profile/getUserDetails",
   GET_USER_ENROLLED_COURSES_API: BASE_URL + "/profile/getEnrolledCourses",
+  GET_INSTRUCTOR_DATA_API: BASE_URL + "/profile/instructorDashboard",
 }
 
 // STUDENTS ENDPOINTS

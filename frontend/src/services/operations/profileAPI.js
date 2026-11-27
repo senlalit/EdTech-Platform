@@ -5,7 +5,11 @@ import { apiConnector } from "../apiconnector"
 import { profileEndpoints } from "../apis"
 import { logout } from "./authApi"
 
-const { GET_USER_DETAILS_API, GET_USER_ENROLLED_COURSES_API } = profileEndpoints
+const {
+  GET_USER_DETAILS_API,
+  GET_USER_ENROLLED_COURSES_API,
+  GET_INSTRUCTOR_DATA_API,
+} = profileEndpoints
 
 export function getUserDetails(token, navigate) {
   return async (dispatch) => {
@@ -68,7 +72,7 @@ export async function getInstructorData(token) {
   try {
     const response = await apiConnector(
       "GET",
-      `${process.env.REACT_APP_BASE_URL}/profile/instructorDashboard`,
+      GET_INSTRUCTOR_DATA_API,
       null,
       {
         Authorization: `Bearer ${token}`,
