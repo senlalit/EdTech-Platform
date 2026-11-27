@@ -122,4 +122,10 @@ html, body {
   .form-style {
     @apply rounded-lg bg-richblack-700 p-3 text-[16px] leading-[24px] text-richblack-5 shadow-[0_1px_0_0] shadow-white/50 placeholder:text-richblack-400 focus:outline-none;
   }
+  .yellowButton {
+    @apply flex items-center justify-center gap-2 rounded-xl bg-yellow-50 py-3 px-6 text-sm font-bold text-richblack-900 shadow-[0_0_16px_rgba(255,214,10,0.25)] transition-all hover:bg-yellow-100 hover:shadow-[0_0_22px_rgba(255,214,10,0.4)] active:scale-95 cursor-pointer;
+  }
+  .blackButton {
+    @apply flex items-center justify-center gap-2 rounded-xl border border-richblack-600 bg-richblack-800 py-3 px-6 text-sm font-semibold text-richblack-100 transition-colors hover:bg-richblack-700 hover:text-white active:scale-95 cursor-pointer;
+  }
   

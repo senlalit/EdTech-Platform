@@ -13,13 +13,18 @@ const getStoredValue = (key, fallback) => {
 }
 
 const initialCart = getStoredValue("cart", [])
-const initialTotal = getStoredValue("total", 0)
-const initialTotalItems = getStoredValue("totalItems", 0)
+const safeInitialCart = Array.isArray(initialCart) ? initialCart : []
+// Calculate accurate total directly from stored cart items
+const initialTotal = safeInitialCart.reduce(
+  (sum, item) => sum + (Number(item?.price) || 0),
+  0
+)
+const initialTotalItems = safeInitialCart.length
 
 const initialState = {
-  cart: Array.isArray(initialCart) ? initialCart : [],
-  total: Number(initialTotal) || 0,
-  totalItems: Number(initialTotalItems) || 0,
+  cart: safeInitialCart,
+  total: initialTotal,
+  totalItems: initialTotalItems,
 }
 
 const saveCart = (state) => {
@@ -53,7 +58,7 @@ const cartSlice = createSlice({
       state.cart.push(course)
       state.totalItems = state.cart.length
       state.total = state.cart.reduce(
-        (sum, item) => sum + (Number(item.price) || 0),
+        (sum, item) => sum + (Number(item?.price) || 0),
         0
       )
 
@@ -67,7 +72,7 @@ const cartSlice = createSlice({
       state.cart = state.cart.filter((item) => item._id !== courseId)
       state.totalItems = state.cart.length
       state.total = state.cart.reduce(
-        (sum, item) => sum + (Number(item.price) || 0),
+        (sum, item) => sum + (Number(item?.price) || 0),
         0
       )
 

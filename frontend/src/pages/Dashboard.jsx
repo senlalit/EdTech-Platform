@@ -1,32 +1,28 @@
-import React from 'react'
-import { useSelector } from 'react-redux'
-import {Outlet} from "react-router-dom"
-import Sidebar from '../components/core/Dashboard/Sidebar'
+import React from "react"
+import { useSelector } from "react-redux"
+import { Outlet } from "react-router-dom"
+import Sidebar from "../components/core/Dashboard/Sidebar"
 
 const Dashboard = () => {
+  const { loading: authLoading } = useSelector((state) => state.auth)
+  const { loading: profileLoading } = useSelector((state) => state.profile)
 
-    const {loading: authLoading} = useSelector( (state) => state.auth );
-    const {loading: profileLoading} = useSelector( (state) => state.profile );
-
-
-
-    if(profileLoading || authLoading) {
-        return (
-            <div className='mt-10'>
-                Loading...
-            </div>
-        )
-    }
-
+  if (profileLoading || authLoading) {
+    return (
+      <div className="grid min-h-[calc(100vh-4rem)] pt-16 place-items-center bg-richblack-900">
+        <div className="spinner" />
+      </div>
+    )
+  }
 
   return (
-    <div className='relative flex min-h-[calc(100vh-3.5rem)] bg-richblack-400'>
-        <Sidebar />
-        <div className="min-w-0 flex-1 overflow-auto">
-            <div className='mx-auto w-11/12 max-w-[1000px] py-10'>
-                <Outlet />
-            </div>
+    <div className="relative flex min-h-[calc(100vh-4rem)] pt-16 bg-richblack-900">
+      <Sidebar />
+      <main className="min-w-0 flex-1 overflow-y-auto h-[calc(100vh-4rem)]">
+        <div className="mx-auto w-11/12 max-w-[1080px] py-8 lg:py-10">
+          <Outlet />
         </div>
+      </main>
     </div>
   )
 }

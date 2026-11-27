@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
-import { toast } from "react-hot-toast"
 import { HiOutlineCurrencyRupee } from "react-icons/hi"
 import { MdNavigateNext } from "react-icons/md"
 import { useDispatch, useSelector } from "react-redux"
@@ -12,7 +11,6 @@ import {
 } from "../../../../../services/operations/courseDetailsAPI"
 import { setCourse, setStep } from "../../../../../slices/courseSlice"
 import { COURSE_STATUS } from "../../../../../utils/constants"
-import IconBtn from "../../../../common/IconBtn"
 import Upload from "../Upload"
 import ChipInput from "./ChipInput"
 import RequirementsField from "./RequirementField"
@@ -37,40 +35,44 @@ export default function CourseInformationForm() {
       setLoading(true)
       const categories = await fetchCourseCategories()
       if (categories.length > 0) {
-        // console.log("categories", categories)
         setCourseCategories(categories)
       }
       setLoading(false)
     }
-    // if form is in edit mode
-    if (editCourse) {
-      // console.log("data populated", editCourse)
-      setValue("courseTitle", course.courseName)
-      setValue("courseShortDesc", course.courseDescription)
-      setValue("coursePrice", course.price)
-      setValue("courseTags", course.tag)
-      setValue("courseBenefits", course.whatYouWillLearn)
-      setValue("courseCategory", course.category)
-      setValue("courseRequirements", course.instructions)
-      setValue("courseImage", course.thumbnail)
-    }
     getCategories()
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (editCourse && course) {
+      setValue("courseTitle", course.courseName || "")
+      setValue("courseShortDesc", course.courseDescription || "")
+      setValue("coursePrice", course.price ?? "")
+      setValue("courseTags", course.tag || [])
+      setValue("courseBenefits", course.whatYouWillLearn || "")
+      setValue("courseCategory", course.category?._id || course.category || "")
+      setValue("courseRequirements", course.instructions || [])
+      setValue("courseImage", course.thumbnail || null)
+    }
+  }, [editCourse, course, setValue])
 
   const isFormUpdated = () => {
     const currentValues = getValues()
-    // console.log("changes after editing form values:", currentValues)
+    const courseCatId = course.category?._id
+      ? String(course.category._id)
+      : String(course.category || "")
+    const currentCatId = currentValues.courseCategory?._id
+      ? String(currentValues.courseCategory._id)
+      : String(currentValues.courseCategory || "")
+
     if (
       currentValues.courseTitle !== course.courseName ||
       currentValues.courseShortDesc !== course.courseDescription ||
-      currentValues.coursePrice !== course.price ||
-      currentValues.courseTags.toString() !== course.tag.toString() ||
+      Number(currentValues.coursePrice) !== Number(course.price) ||
+      (currentValues.courseTags || []).toString() !== (course.tag || []).toString() ||
       currentValues.courseBenefits !== course.whatYouWillLearn ||
-      currentValues.courseCategory._id !== course.category._id ||
-      currentValues.courseRequirements.toString() !==
-        course.instructions.toString() ||
+      currentCatId !== courseCatId ||
+      (currentValues.courseRequirements || []).toString() !==
+        (course.instructions || []).toString() ||
       currentValues.courseImage !== course.thumbnail
     ) {
       return true
@@ -80,17 +82,10 @@ export default function CourseInformationForm() {
 
   //   handle next button click
   const onSubmit = async (data) => {
-    // console.log(data)
-
     if (editCourse) {
-      // const currentValues = getValues()
-      // console.log("changes after editing form values:", currentValues)
-      // console.log("now course:", course)
-      // console.log("Has Form Changed:", isFormUpdated())
       if (isFormUpdated()) {
         const currentValues = getValues()
         const formData = new FormData()
-        // console.log(data)
         formData.append("courseId", course._id)
         if (currentValues.courseTitle !== course.courseName) {
           formData.append("courseName", data.courseTitle)
@@ -98,41 +93,48 @@ export default function CourseInformationForm() {
         if (currentValues.courseShortDesc !== course.courseDescription) {
           formData.append("courseDescription", data.courseShortDesc)
         }
-        if (currentValues.coursePrice !== course.price) {
+        if (Number(currentValues.coursePrice) !== Number(course.price)) {
           formData.append("price", data.coursePrice)
         }
-        if (currentValues.courseTags.toString() !== course.tag.toString()) {
+        if ((currentValues.courseTags || []).toString() !== (course.tag || []).toString()) {
           formData.append("tag", JSON.stringify(data.courseTags))
         }
         if (currentValues.courseBenefits !== course.whatYouWillLearn) {
           formData.append("whatYouWillLearn", data.courseBenefits)
         }
-        if (currentValues.courseCategory._id !== course.category._id) {
-          formData.append("category", data.courseCategory)
+        const courseCatId = course.category?._id
+          ? String(course.category._id)
+          : String(course.category || "")
+        const currentCatId = currentValues.courseCategory?._id
+          ? String(currentValues.courseCategory._id)
+          : String(currentValues.courseCategory || "")
+        if (currentCatId !== courseCatId) {
+          formData.append("category", currentCatId)
         }
         if (
-          currentValues.courseRequirements.toString() !==
-          course.instructions.toString()
+          (currentValues.courseRequirements || []).toString() !==
+          (course.instructions || []).toString()
         ) {
           formData.append(
             "instructions",
             JSON.stringify(data.courseRequirements)
           )
         }
-        if (currentValues.courseImage !== course.thumbnail) {
+        if (
+          currentValues.courseImage !== course.thumbnail &&
+          data.courseImage instanceof File
+        ) {
           formData.append("thumbnailImage", data.courseImage)
         }
-        // console.log("Edit Form data: ", formData)
         setLoading(true)
         const result = await editCourseDetails(formData, token)
         setLoading(false)
         if (result) {
-          dispatch(setStep(2))
           dispatch(setCourse(result))
         }
-      } else {
-        toast.error("No changes made to the form")
       }
+      // Whether changes were saved or already up to date, advance to next stage
+      dispatch(setStep(2))
       return
     }
 
@@ -292,23 +294,33 @@ export default function CourseInformationForm() {
         errors={errors}
         getValues={getValues}
       />
-      {/* Next Button */}
-      <div className="flex justify-end gap-x-2">
+      {/* Next Button Actions */}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-richblack-700/60 pt-4">
         {editCourse && (
           <button
+            type="button"
             onClick={() => dispatch(setStep(2))}
             disabled={loading}
-            className={`flex cursor-pointer items-center gap-x-2 rounded-md bg-richblack-300 py-[8px] px-[20px] font-semibold text-richblack-900`}
+            className="flex cursor-pointer items-center gap-x-2 rounded-lg border border-richblack-600 bg-richblack-700 px-5 py-2.5 text-sm font-semibold text-richblack-100 transition-colors hover:bg-richblack-600 hover:text-white disabled:opacity-50"
           >
-            Continue Wihout Saving
+            <span>Next Stage</span>
+            <MdNavigateNext className="text-lg" />
           </button>
         )}
-        <IconBtn
+        <button
+          type="submit"
           disabled={loading}
-          text={!editCourse ? "Next" : "Save Changes"}
+          className="flex cursor-pointer items-center gap-x-2 rounded-lg bg-yellow-50 px-6 py-2.5 text-sm font-bold text-richblack-900 shadow-md transition-all hover:bg-yellow-100 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50"
         >
-          <MdNavigateNext />
-        </IconBtn>
+          <span>
+            {loading
+              ? "Saving..."
+              : editCourse
+              ? "Save Changes & Next"
+              : "Next"}
+          </span>
+          <MdNavigateNext className="text-lg" />
+        </button>
       </div>
     </form>
   )

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
-import { BsChevronDown } from "react-icons/bs"
+import { BsChevronDown, BsCheckCircleFill, BsPlayCircleFill } from "react-icons/bs"
 import { IoIosArrowBack } from "react-icons/io"
+import { FiCheck } from "react-icons/fi"
 import { useSelector } from "react-redux"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import { toast } from "react-hot-toast"
@@ -45,15 +46,11 @@ export default function VideoDetailsSidebar({ setReviewModal }) {
 
         if (!active) return
 
-        // Update the status only when the API returns a valid result.
         if (typeof result?.hasReviewed === "boolean") {
           setHasReviewed(result.hasReviewed)
-        } else {
-          console.warn("Review status was not returned by the API:", result)
         }
       } catch (error) {
         console.error("CHECK EXISTING REVIEW ERROR:", error)
-        // Preserve the previous status if the request fails.
       } finally {
         if (active) {
           setCheckingReview(false)
@@ -109,115 +106,152 @@ export default function VideoDetailsSidebar({ setReviewModal }) {
     setReviewModal(true)
   }
 
+  const completionPercent =
+    totalNoOfLectures > 0
+      ? Math.round((completedLectures.length / totalNoOfLectures) * 100)
+      : 0
+
   return (
-    <aside className="flex h-[calc(100vh-3.5rem)] w-[320px] max-w-[350px] shrink-0 flex-col border-r border-richblack-700 bg-richblack-800 text-richblack-25">
-      <div className="mx-5 flex flex-col gap-4 border-b border-richblack-600 py-5">
+    <aside className="flex h-[calc(100vh-3.5rem)] w-[340px] max-w-[380px] shrink-0 flex-col border-r border-richblack-800 bg-richblack-900 text-richblack-25">
+      {/* Top Header Card */}
+      <div className="flex flex-col gap-4 border-b border-richblack-800 bg-richblack-900/90 p-5 backdrop-blur-md">
         <div className="flex w-full items-center justify-between">
           <button
             type="button"
             onClick={() => navigate("/dashboard/enrolled-courses")}
-            className="flex h-[35px] w-[35px] items-center justify-center rounded-full bg-richblack-100 p-1 text-richblack-700 hover:scale-90"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-richblack-700 bg-richblack-800 text-richblack-200 transition-all hover:border-yellow-50 hover:text-yellow-50"
             title="Back to enrolled courses"
           >
-            <IoIosArrowBack size={30} />
+            <IoIosArrowBack size={20} />
           </button>
 
           {!checkingReview && !hasReviewed && (
             <IconBtn
               text="Add Review"
-              customClasses="ml-auto"
+              customClasses="ml-auto !py-1.5 !px-3 text-xs"
               onclick={handleAddReview}
             />
           )}
 
           {hasReviewed && (
-            <span className="ml-auto rounded-md bg-richblack-700 px-3 py-2 text-sm text-richblack-100">
-              Review Submitted
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-caribbeangreen-200/30 bg-caribbeangreen-200/10 px-3 py-1 text-xs font-semibold text-caribbeangreen-100">
+              <FiCheck className="text-xs" /> Reviewed
             </span>
           )}
         </div>
 
-        <div>
-          <p className="font-bold">
-            {courseEntireData?.courseName || "Course"}
-          </p>
+        {/* Title & Progress */}
+        <div className="space-y-2">
+          <h2 className="line-clamp-2 text-base font-bold text-richblack-5">
+            {courseEntireData?.courseName || "Course Classroom"}
+          </h2>
 
-          <p className="text-sm font-semibold text-richblack-300">
-            {completedLectures.length} / {totalNoOfLectures} lectures completed
-          </p>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="text-richblack-400">Course Progress</span>
+              <span className="text-yellow-50">{completionPercent}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-richblack-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-yellow-50 to-caribbeangreen-100 transition-all duration-500"
+                style={{ width: `${completionPercent}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-richblack-400 text-right">
+              {completedLectures.length} of {totalNoOfLectures} lectures completed
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      {/* Curriculum Accordion List */}
+      <div className="flex-1 overflow-y-auto divide-y divide-richblack-800/60 p-2">
         {courseSectionData.length === 0 ? (
-          <p className="p-5 text-sm text-richblack-300">
+          <p className="p-5 text-sm text-richblack-400">
             No course sections available.
           </p>
         ) : (
-          courseSectionData.map((section) => {
+          courseSectionData.map((section, index) => {
             const isExpanded = activeStatus === section._id
+            const sectionLectures = section.subSection || []
+            const completedCount = sectionLectures.filter((lec) =>
+              completedLectures.includes(lec._id)
+            ).length
 
             return (
-              <div
-                className="mt-2 text-sm text-richblack-5"
-                key={section._id}
-              >
+              <div className="py-1" key={section._id}>
+                {/* Section Header Button */}
                 <button
                   type="button"
                   onClick={() =>
                     setActiveStatus(isExpanded ? "" : section._id)
                   }
-                  className="flex w-full items-center justify-between bg-richblack-600 px-5 py-4 text-left hover:bg-richblack-500"
+                  className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-all ${
+                    isExpanded
+                      ? "bg-richblack-800/80 text-yellow-50 shadow-sm"
+                      : "text-richblack-100 hover:bg-richblack-800/40"
+                  }`}
                 >
-                  <span className="w-[70%] font-semibold">
-                    {section.sectionName}
-                  </span>
+                  <div className="flex items-center gap-2.5 truncate">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-richblack-700 bg-richblack-900 text-[10px] font-bold text-richblack-300">
+                      {index + 1}
+                    </span>
+                    <span className="truncate text-xs font-bold">
+                      {section.sectionName}
+                    </span>
+                  </div>
 
-                  <BsChevronDown
-                    className={`transition-transform duration-300 ${
-                      isExpanded ? "rotate-180" : "rotate-0"
-                    }`}
-                  />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] text-richblack-400 font-medium">
+                      {completedCount}/{sectionLectures.length}
+                    </span>
+                    <BsChevronDown
+                      className={`text-xs transition-transform duration-200 ${
+                        isExpanded ? "rotate-180 text-yellow-50" : "text-richblack-400"
+                      }`}
+                    />
+                  </div>
                 </button>
 
+                {/* Section Sub-sections */}
                 {isExpanded && (
-                  <div>
-                    {(section.subSection || []).length === 0 ? (
-                      <p className="px-5 py-3 text-richblack-300">
-                        No lectures in this section.
+                  <div className="mt-1 space-y-1 pl-3 pr-1">
+                    {sectionLectures.length === 0 ? (
+                      <p className="px-4 py-2 text-xs text-richblack-500">
+                        No lectures in this module.
                       </p>
                     ) : (
-                      section.subSection.map((lecture) => {
+                      sectionLectures.map((lecture) => {
                         const isActive = videoBarActive === lecture._id
-                        const isCompleted = completedLectures.includes(
-                          lecture._id
-                        )
+                        const isDone = completedLectures.includes(lecture._id)
 
                         return (
                           <button
                             type="button"
                             key={lecture._id}
                             onClick={() => openLecture(section, lecture)}
-                            className={`flex w-full items-center gap-3 px-5 py-3 text-left ${
+                            className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs transition-all ${
                               isActive
-                                ? "bg-yellow-200 font-semibold text-richblack-900"
-                                : "text-richblack-25 hover:bg-richblack-900"
+                                ? "border-l-2 border-yellow-50 bg-yellow-50/10 font-bold text-yellow-50 shadow-sm"
+                                : "text-richblack-300 hover:bg-richblack-800/50 hover:text-white"
                             }`}
                           >
-                            <input
-                              type="checkbox"
-                              checked={isCompleted}
-                              readOnly
-                              tabIndex={-1}
-                              className="pointer-events-none"
-                              aria-label={
-                                isCompleted
-                                  ? "Lecture completed"
-                                  : "Lecture not completed"
-                              }
-                            />
+                            <div className="flex items-center gap-2.5 truncate pr-2">
+                              {isDone ? (
+                                <BsCheckCircleFill className="shrink-0 text-caribbeangreen-100 text-sm" />
+                              ) : isActive ? (
+                                <BsPlayCircleFill className="shrink-0 text-yellow-50 text-sm animate-pulse" />
+                              ) : (
+                                <div className="h-2 w-2 shrink-0 rounded-full bg-richblack-700" />
+                              )}
+                              <span className="truncate">{lecture.title}</span>
+                            </div>
 
-                            <span>{lecture.title}</span>
+                            {lecture.timeDuration && (
+                              <span className="shrink-0 text-[10px] text-richblack-500 font-mono">
+                                {lecture.timeDuration}
+                              </span>
+                            )}
                           </button>
                         )
                       })

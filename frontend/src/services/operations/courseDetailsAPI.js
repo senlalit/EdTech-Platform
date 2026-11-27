@@ -25,23 +25,20 @@ const {
 } = courseEndpoints
 
 export const getAllCourses = async () => {
-  const toastId = toast.loading("Loading...")
   let result = []
 
   try {
     const response = await apiConnector("GET", GET_ALL_COURSE_API)
 
     if (!response?.data?.success) {
-      throw new Error("Could Not Fetch Course Categories")
+      throw new Error("Could Not Fetch Courses")
     }
 
-    result = response?.data?.data
+    result = response?.data?.data || []
   } catch (error) {
     console.log("GET_ALL_COURSE_API API ERROR............", error)
-    toast.error(error.message)
   }
 
-  toast.dismiss(toastId)
   return result
 }
 
@@ -344,7 +341,8 @@ export const fetchInstructorCourses = async (token) => {
 
 // Delete a course
 export const deleteCourse = async (data, token) => {
-  const toastId = toast.loading("Loading...")
+  const toastId = toast.loading("Deleting course...")
+  let success = false
 
   try {
     const response = await apiConnector("DELETE", DELETE_COURSE_API, data, {
@@ -354,16 +352,18 @@ export const deleteCourse = async (data, token) => {
     console.log("DELETE COURSE API RESPONSE............", response)
 
     if (!response?.data?.success) {
-      throw new Error("Could Not Delete Course")
+      throw new Error(response?.data?.message || "Could Not Delete Course")
     }
 
-    toast.success("Course Deleted")
+    toast.success("Course Deleted Successfully")
+    success = true
   } catch (error) {
     console.log("DELETE COURSE API ERROR............", error)
-    toast.error(error.message)
+    toast.error(error?.response?.data?.message || error.message || "Failed to delete course")
   }
 
   toast.dismiss(toastId)
+  return success
 }
 
 // Get full details of a course

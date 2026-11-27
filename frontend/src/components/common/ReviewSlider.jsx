@@ -79,48 +79,51 @@ function ReviewSlider() {
 
             return (
               <SwiperSlide key={review._id} className="h-auto">
-                <div className="flex min-h-[190px] w-full flex-col gap-3 rounded-lg bg-richblack-800 p-4 text-sm text-richblack-25">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <img
-                      src={
-                        review?.user?.image ||
-                        `https://api.dicebear.com/5.x/initials/svg?seed=${encodeURIComponent(
-                          `${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"
-                        )}`
-                      }
-                      alt="Student profile"
-                      className="h-10 w-10 shrink-0 rounded-full object-cover"
-                    />
+                <div className="flex min-h-[200px] w-full flex-col justify-between rounded-2xl border border-richblack-700 bg-richblack-800/90 p-5 text-sm text-richblack-25 shadow-lg backdrop-blur-md transition-all hover:border-richblack-600">
+                  <div>
+                    <div className="flex min-w-0 items-center gap-3 mb-3">
+                      <img
+                        src={
+                          review?.user?.image ||
+                          `https://api.dicebear.com/5.x/initials/svg?seed=${encodeURIComponent(
+                            `${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"
+                          )}`
+                        }
+                        alt="Student profile"
+                        className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-richblack-600"
+                      />
 
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-semibold text-richblack-5">
-                        {`${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"}
-                      </h3>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate font-semibold text-richblack-5">
+                          {`${review?.user?.firstName || ""} ${review?.user?.lastName || ""}`.trim() || "Student"}
+                        </h3>
 
-                      <p className="truncate text-xs text-richblack-300">
-                        {review?.course?.courseName || "Course"}
-                      </p>
+                        <p className="truncate text-xs text-richblack-300">
+                          {review?.course?.courseName || "Course"}
+                        </p>
+                      </div>
                     </div>
+
+                    <p className="break-words leading-relaxed text-xs text-richblack-100 italic line-clamp-3">
+                      &quot;{displayReview}&quot;
+                    </p>
                   </div>
 
-                  <p className="break-words leading-6 text-richblack-25">
-                    {displayReview}
-                  </p>
-
-                  <div className="mt-auto flex items-center gap-2">
-                    <span className="font-semibold text-yellow-100">
+                  <div className="mt-4 flex items-center justify-between border-t border-richblack-700/60 pt-3">
+                    <div className="flex items-center gap-1.5">
+                      <ReactStars
+                        count={5}
+                        value={Number(review?.rating) || 0}
+                        size={16}
+                        edit={false}
+                        activeColor="#ffd700"
+                        emptyIcon={<FaStar />}
+                        fullIcon={<FaStar />}
+                      />
+                    </div>
+                    <span className="text-xs font-bold text-yellow-50">
                       {Number(review?.rating || 0).toFixed(1)}
                     </span>
-
-                    <ReactStars
-                      count={5}
-                      value={Number(review?.rating) || 0}
-                      size={18}
-                      edit={false}
-                      activeColor="#ffd700"
-                      emptyIcon={<FaStar />}
-                      fullIcon={<FaStar />}
-                    />
                   </div>
                 </div>
               </SwiperSlide>

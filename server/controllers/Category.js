@@ -1,4 +1,5 @@
 
+const mongoose = require("mongoose")
 const Category = require("../models/Category")
 
 function getRandomInt(max) {
@@ -58,67 +59,59 @@ exports.categoryPageDetails = async (req, res) => {
   try {
     const { categoryId } = req.body
 
-    if (!categoryId) {
-      return res.status(400).json({
-        success: false,
-        message: "Category ID is required",
-      })
-    }
-
-    const selectedCategory = await Category.findById(categoryId)
-      .populate({
-        path: "courses",
-        match: { status: "Published" },
-        populate: {
-          path: "ratingAndReviews",
-        },
-      })
-      .exec()
-
-    if (!selectedCategory) {
-      return res.status(404).json({
-        success: false,
-        message: "Category not found",
-      })
-    }
-
-    if (selectedCategory.courses.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "No published courses found for this category",
-      })
-    }
-
-    const categoriesExceptSelected = await Category.find({
-      _id: { $ne: categoryId },
-    })
-
-    let differentCategory = null
-
-    if (categoriesExceptSelected.length > 0) {
-      const randomIndex = getRandomInt(
-        categoriesExceptSelected.length
-      )
-
-      const randomCategory = categoriesExceptSelected[randomIndex]
-
-      differentCategory = await Category.findById(randomCategory._id)
-        .populate({
-          path: "courses",
-          match: { status: "Published" },
-        })
-        .exec()
-    }
-
     const allCategories = await Category.find()
       .populate({
         path: "courses",
         match: { status: "Published" },
+        populate: [
+          { path: "instructor" },
+          { path: "ratingAndReviews" },
+          { path: "category" },
+        ],
       })
       .exec()
 
+    let selectedCategory = null
+
+    if (categoryId && categoryId !== "all" && mongoose.Types.ObjectId.isValid(categoryId)) {
+      selectedCategory = await Category.findById(categoryId)
+        .populate({
+          path: "courses",
+          match: { status: "Published" },
+          populate: [
+            { path: "instructor" },
+            { path: "ratingAndReviews" },
+            { path: "category" },
+          ],
+        })
+        .exec()
+    }
+
+    if (!selectedCategory && allCategories.length > 0) {
+      selectedCategory =
+        allCategories.find((cat) => cat.courses && cat.courses.length > 0) ||
+        allCategories[0]
+    }
+
+    const categoriesExceptSelected = allCategories.filter(
+      (cat) => String(cat._id) !== String(selectedCategory?._id)
+    )
+
+    let differentCategory = null
+    if (categoriesExceptSelected.length > 0) {
+      const candidates = categoriesExceptSelected.filter(
+        (cat) => cat.courses && cat.courses.length > 0
+      )
+      if (candidates.length > 0) {
+        differentCategory = candidates[getRandomInt(candidates.length)]
+      } else {
+        differentCategory =
+          categoriesExceptSelected[getRandomInt(categoriesExceptSelected.length)]
+      }
+    }
+
     const allCourses = allCategories.flatMap(
-      (category) => category.courses
+      (category) => category.courses || []
     )
 
     const mostSellingCourses = allCourses
@@ -131,6 +124,7 @@ exports.categoryPageDetails = async (req, res) => {
         selectedCategory,
         differentCategory,
         mostSellingCourses,
+        allCategories,
       },
     })
   } catch (error) {

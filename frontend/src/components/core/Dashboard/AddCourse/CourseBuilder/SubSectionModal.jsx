@@ -38,12 +38,11 @@ export default function SubSectionModal({
 
   useEffect(() => {
     if (view || edit) {
-      // console.log("modalData", modalData)
-      setValue("lectureTitle", modalData.title)
-      setValue("lectureDesc", modalData.description)
-      setValue("lectureVideo", modalData.videoUrl)
+      setValue("lectureTitle", modalData?.title || "")
+      setValue("lectureDesc", modalData?.description || "")
+      setValue("lectureVideo", modalData?.videoUrl || "")
     }
-  }, [])
+  }, [modalData, view, edit, setValue])
 
   // detect whether form is updated or not
   const isFormUpdated = () => {
@@ -124,15 +123,19 @@ export default function SubSectionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] !mt-0 grid h-screen w-screen place-items-center overflow-auto bg-white bg-opacity-10 backdrop-blur-sm">
-      <div className="my-10 w-11/12 max-w-[700px] rounded-lg border border-richblack-400 bg-richblack-800">
+    <div className="fixed inset-0 z-[1000] !mt-0 grid h-screen w-screen place-items-center overflow-auto bg-richblack-950/80 backdrop-blur-md px-4">
+      <div className="my-10 w-full max-w-[700px] overflow-hidden rounded-2xl border border-richblack-700 bg-richblack-900 shadow-2xl">
         {/* Modal Header */}
-        <div className="flex items-center justify-between rounded-t-lg bg-richblack-700 p-5">
-          <p className="text-xl font-semibold text-richblack-5">
+        <div className="flex items-center justify-between border-b border-richblack-700/80 bg-richblack-800/80 px-6 py-4">
+          <p className="text-lg font-bold text-richblack-5">
             {view && "Viewing"} {add && "Adding"} {edit && "Editing"} Lecture
           </p>
-          <button onClick={() => (!loading ? setModalData(null) : {})}>
-            <RxCross2 className="text-2xl text-richblack-5" />
+          <button
+            type="button"
+            onClick={() => (!loading ? setModalData(null) : {})}
+            className="text-richblack-400 hover:text-white transition-colors"
+          >
+            <RxCross2 className="text-2xl" />
           </button>
         </div>
         {/* Modal Form */}
@@ -151,6 +154,32 @@ export default function SubSectionModal({
             viewData={view ? modalData.videoUrl : null}
             editData={edit ? modalData.videoUrl : null}
           />
+          {/* YouTube Video URL Input */}
+          {!view && (
+            <div className="flex flex-col space-y-2 -mt-3">
+              <label className="text-xs font-semibold text-richblack-300" htmlFor="youtubeUrl">
+                Or paste YouTube Video URL:
+              </label>
+              <input
+                id="youtubeUrl"
+                disabled={loading}
+                placeholder="e.g. https://www.youtube.com/watch?v=fqMOX6JJhGo"
+                onChange={(e) => {
+                  const url = e.target.value.trim()
+                  if (url) {
+                    setValue("lectureVideo", url)
+                  }
+                }}
+                defaultValue={
+                  typeof modalData?.videoUrl === "string" &&
+                  modalData.videoUrl.includes("youtube")
+                    ? modalData.videoUrl
+                    : ""
+                }
+                className="form-style w-full text-xs"
+              />
+            </div>
+          )}
           {/* Lecture Title */}
           <div className="flex flex-col space-y-2">
             <label className="text-sm text-richblack-5" htmlFor="lectureTitle">

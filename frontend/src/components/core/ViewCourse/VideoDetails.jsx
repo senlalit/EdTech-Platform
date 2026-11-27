@@ -1,7 +1,13 @@
-
 import React, { useEffect, useRef, useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
+import {
+  FiCheckCircle,
+  FiRotateCcw,
+  FiChevronLeft,
+  FiChevronRight,
+  FiInfo,
+} from "react-icons/fi"
 
 import "video-react/dist/video-react.css"
 import { BigPlayButton, Player } from "video-react"
@@ -9,7 +15,7 @@ import toast from "react-hot-toast"
 
 import { markLectureAsComplete } from "../../../services/operations/courseDetailsAPI"
 import { updateCompletedLectures } from "../../../slices/viewCourseSlice"
-import IconBtn from "../../common/IconBtn"
+import { getYouTubeEmbedUrl, isYouTubeUrl } from "../../../utils/youtubeHelper"
 
 const VideoDetails = () => {
   const { courseId, sectionId, subSectionId } = useParams()
@@ -177,78 +183,158 @@ const VideoDetails = () => {
   }
 
   return (
-    <div className="flex flex-col gap-5 text-white">
-      {!videoData ? (
-        <img
-          src={previewSource}
-          alt="Course preview"
-          className="h-full w-full rounded-md object-cover"
-        />
-      ) : (
-        <Player
-          ref={playerRef}
-          aspectRatio="16:9"
-          playsInline
-          onEnded={() => setVideoEnded(true)}
-          src={videoData.videoUrl}
-        >
-          <BigPlayButton position="center" />
-
-          {videoEnded && (
-            <div
-              style={{
-                backgroundImage:
-                  "linear-gradient(to top, rgb(0,0,0), rgba(0,0,0,0.7), rgba(0,0,0,0.1))",
-              }}
-              className="absolute inset-0 z-[100] grid h-full place-content-center font-inter"
+    <div className="mx-auto max-w-5xl py-6 space-y-6 text-richblack-25">
+      {/* Video Container Frame */}
+      <div className="relative overflow-hidden rounded-2xl border border-richblack-800 bg-richblack-950 shadow-2xl">
+        {!videoData ? (
+          <img
+            src={previewSource}
+            alt="Course preview"
+            className="aspect-video w-full object-cover"
+          />
+        ) : isYouTubeUrl(videoData?.videoUrl) ? (
+          <div className="relative aspect-video w-full bg-black">
+            <iframe
+              src={getYouTubeEmbedUrl(videoData.videoUrl)}
+              title={videoData.title || "Course Video"}
+              className="h-full w-full border-0 rounded-2xl"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        ) : (
+          <div className="relative aspect-video w-full bg-black">
+            <Player
+              ref={playerRef}
+              aspectRatio="16:9"
+              playsInline
+              onEnded={() => setVideoEnded(true)}
+              src={videoData.videoUrl}
             >
-              {!isCompleted && (
-                <IconBtn
-                  disabled={loading}
-                  onclick={handleLectureCompletion}
-                  text={loading ? "Saving..." : "Mark As Completed"}
-                  customClasses="mx-auto max-w-max px-4 text-xl"
-                />
+              <BigPlayButton position="center" />
+
+              {videoEnded && (
+                <div className="absolute inset-0 z-[100] flex flex-col items-center justify-center bg-richblack-900/90 p-6 backdrop-blur-md">
+                  <div className="space-y-4 text-center">
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-yellow-50/10 text-yellow-50 text-2xl">
+                      <FiCheckCircle />
+                    </span>
+                    <h3 className="text-xl font-extrabold text-richblack-5">
+                      Lecture Completed!
+                    </h3>
+
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                      {!isCompleted && (
+                        <button
+                          disabled={loading}
+                          onClick={handleLectureCompletion}
+                          className="flex items-center gap-2 rounded-xl bg-yellow-50 px-5 py-2.5 text-xs font-bold text-richblack-900 shadow-lg shadow-yellow-50/20 hover:scale-95 transition-all"
+                        >
+                          <FiCheckCircle />
+                          {loading ? "Saving..." : "Mark as Completed"}
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => {
+                          playerRef.current?.seek(0)
+                          setVideoEnded(false)
+                        }}
+                        className="flex items-center gap-2 rounded-xl border border-richblack-700 bg-richblack-800 px-5 py-2.5 text-xs font-semibold text-richblack-100 hover:bg-richblack-700 transition-all"
+                      >
+                        <FiRotateCcw /> Rewatch
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-center gap-3 pt-4">
+                      {!isFirstVideo() && (
+                        <button
+                          disabled={loading}
+                          onClick={goToPrevVideo}
+                          className="flex items-center gap-1.5 rounded-lg border border-richblack-800 bg-richblack-800/80 px-4 py-2 text-xs font-semibold text-richblack-300 hover:text-white"
+                        >
+                          <FiChevronLeft /> Previous Lecture
+                        </button>
+                      )}
+
+                      {!isLastVideo() && (
+                        <button
+                          disabled={loading}
+                          onClick={goToNextVideo}
+                          className="flex items-center gap-1.5 rounded-lg bg-yellow-50 px-4 py-2 text-xs font-bold text-richblack-900 shadow-md hover:bg-yellow-100"
+                        >
+                          Next Lecture <FiChevronRight />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
+            </Player>
+          </div>
+        )}
+      </div>
 
-              <IconBtn
-                disabled={loading}
-                onclick={() => {
-                  playerRef.current?.seek(0)
-                  setVideoEnded(false)
-                }}
-                text="Rewatch"
-                customClasses="mx-auto mt-2 max-w-max px-4 text-xl"
-              />
+      {/* Control Bar & Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-richblack-800 bg-richblack-800/50 p-6 backdrop-blur-sm">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-yellow-50/10 px-2.5 py-0.5 text-[11px] font-bold text-yellow-50 border border-yellow-50/20">
+              Active Lecture
+            </span>
+            {isCompleted && (
+              <span className="rounded-full bg-caribbeangreen-200/10 px-2.5 py-0.5 text-[11px] font-bold text-caribbeangreen-100 border border-caribbeangreen-200/20 flex items-center gap-1">
+                <FiCheckCircle className="text-xs" /> Completed
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl font-bold text-richblack-5">
+            {videoData?.title || "Classroom Player"}
+          </h1>
+        </div>
 
-              <div className="mt-10 flex min-w-[250px] justify-center gap-x-4 text-xl">
-                {!isFirstVideo() && (
-                  <button
-                    disabled={loading}
-                    onClick={goToPrevVideo}
-                    className="blackButton"
-                  >
-                    Prev
-                  </button>
-                )}
-
-                {!isLastVideo() && (
-                  <button
-                    disabled={loading}
-                    onClick={goToNextVideo}
-                    className="blackButton"
-                  >
-                    Next
-                  </button>
-                )}
-              </div>
-            </div>
+        {/* Next / Prev Controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isFirstVideo() && (
+            <button
+              onClick={goToPrevVideo}
+              className="flex items-center gap-1 rounded-xl border border-richblack-700 bg-richblack-800 px-4 py-2 text-xs font-semibold text-richblack-200 hover:bg-richblack-700 transition-colors"
+            >
+              <FiChevronLeft /> Prev
+            </button>
           )}
-        </Player>
-      )}
 
-      <h1 className="mt-4 text-3xl font-semibold">{videoData?.title}</h1>
-      <p className="pb-6 pt-2">{videoData?.description}</p>
+          {!isCompleted && (
+            <button
+              disabled={loading}
+              onClick={handleLectureCompletion}
+              className="flex items-center gap-1.5 rounded-xl bg-yellow-50 px-4 py-2 text-xs font-bold text-richblack-900 shadow-md shadow-yellow-50/20 hover:scale-95 transition-all"
+            >
+              <FiCheckCircle /> Mark Complete
+            </button>
+          )}
+
+          {!isLastVideo() && (
+            <button
+              onClick={goToNextVideo}
+              className="flex items-center gap-1 rounded-xl border border-richblack-700 bg-richblack-800 px-4 py-2 text-xs font-semibold text-richblack-200 hover:bg-richblack-700 transition-colors"
+            >
+              Next <FiChevronRight />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Description & Notes Tab */}
+      <div className="rounded-2xl border border-richblack-800 bg-richblack-800/30 p-6 backdrop-blur-sm space-y-4">
+        <div className="flex items-center gap-2 text-sm font-bold text-richblack-100 border-b border-richblack-800 pb-3">
+          <FiInfo className="text-yellow-50" />
+          <span>About this Lecture</span>
+        </div>
+        <p className="text-sm leading-relaxed text-richblack-300 whitespace-pre-line">
+          {videoData?.description || "No lecture notes or descriptions provided for this unit."}
+        </p>
+      </div>
     </div>
   )
 }

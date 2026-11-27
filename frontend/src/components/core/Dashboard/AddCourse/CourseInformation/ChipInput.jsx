@@ -21,13 +21,12 @@ export default function ChipInput({
   const [chips, setChips] = useState([])
 
   useEffect(() => {
-    if (editCourse) {
-      // console.log(course)
-      setChips(course?.tag)
+    if (editCourse && course?.tag) {
+      setChips(Array.isArray(course.tag) ? course.tag : [])
     }
-    register(name, { required: true, validate: (value) => value.length > 0 })
+    register(name, { required: true, validate: (value) => value && value.length > 0 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [editCourse, course])
 
   useEffect(() => {
     setValue(name, chips)

@@ -1,10 +1,11 @@
-
 import React, { useEffect, useState } from "react"
 import { BiInfoCircle } from "react-icons/bi"
 import { HiOutlineGlobeAlt } from "react-icons/hi"
+import { FiCheckCircle } from "react-icons/fi"
+import { toast } from "react-hot-toast"
 import ReactMarkdown from "react-markdown"
 import { useDispatch, useSelector } from "react-redux"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate, useParams, Link } from "react-router-dom"
 
 import ConfirmationModal from "../components/common/ConfirmationModal"
 import Footer from "../components/common/Footer"
@@ -39,13 +40,11 @@ function CourseDetails() {
     const loadCourseDetails = async () => {
       try {
         const res = await fetchCourseDetails(courseId)
-
         if (isMounted) {
           setResponse(res)
         }
       } catch (error) {
         console.error("Could not fetch Course Details:", error)
-
         if (isMounted) {
           setResponse({ success: false })
         }
@@ -64,24 +63,21 @@ function CourseDetails() {
   useEffect(() => {
     const ratings = courseDetails?.ratingAndReviews ?? []
     const count = GetAvgRating(ratings)
-
     setAvgReviewCount(count || 0)
   }, [courseDetails])
 
   useEffect(() => {
     const courseContent = courseDetails?.courseContent ?? []
-
     const lectures = courseContent.reduce((total, section) => {
       return total + (section?.subSection?.length ?? 0)
     }, 0)
-
     setTotalNoOfLectures(lectures)
   }, [courseDetails])
 
   if (loading || !response) {
     return (
-      <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center">
-        <div className="spinner"></div>
+      <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center bg-richblack-900">
+        <div className="spinner" />
       </div>
     )
   }
@@ -91,11 +87,8 @@ function CourseDetails() {
   }
 
   const {
-    _id: course_id,
     courseName,
     courseDescription,
-    thumbnail,
-    price,
     whatYouWillLearn,
     courseContent = [],
     ratingAndReviews = [],
@@ -109,7 +102,29 @@ function CourseDetails() {
   const lastName = safeInstructor.lastName ?? ""
   const instructorName = `${firstName} ${lastName}`.trim() || "Instructor"
 
+  const studentsList = Array.isArray(courseDetails?.studentsEnrolled)
+    ? courseDetails.studentsEnrolled
+    : Array.isArray(courseDetails?.studentsEnroled)
+    ? courseDetails.studentsEnroled
+    : []
+
+  const isEnrolled =
+    Boolean(user?._id) &&
+    (studentsList.some(
+      (student) => String(student?._id ?? student) === String(user._id)
+    ) ||
+      (Array.isArray(user?.courses) &&
+        user.courses.some(
+          (c) => String(c?._id ?? c) === String(courseId)
+        )))
+
   const handleBuyCourse = () => {
+    if (isEnrolled) {
+      toast.success("You have already purchased this course! Opening classroom...")
+      navigate(`/view-course/${courseId}`)
+      return
+    }
+
     if (token) {
       BuyCourse(token, [courseId], user, navigate, dispatch)
       return
@@ -117,7 +132,7 @@ function CourseDetails() {
 
     setConfirmationModal({
       text1: "You are not logged in!",
-      text2: "Please login to Purchase Course.",
+      text2: "Please login to purchase this course.",
       btn1Text: "Login",
       btn2Text: "Cancel",
       btn1Handler: () => navigate("/login"),
@@ -127,181 +142,201 @@ function CourseDetails() {
 
   if (paymentLoading) {
     return (
-      <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center">
-        <div className="spinner"></div>
+      <div className="grid min-h-[calc(100vh-3.5rem)] place-items-center bg-richblack-900">
+        <div className="spinner" />
       </div>
     )
   }
 
   return (
-    <>
-      <div className="relative w-full bg-richblack-800">
-        {/* Hero Section */}
-        <div className="mx-auto box-content px-4 lg:w-[1260px] 2xl:relative">
-          <div className="mx-auto grid min-h-[450px] max-w-maxContentTab justify-items-center py-8 lg:mx-0 lg:justify-items-start lg:py-0 xl:max-w-[810px]">
-            <div className="relative block max-h-[30rem] lg:hidden">
-              <div className="absolute bottom-0 left-0 h-full w-full shadow-[#161D29_0px_-64px_36px_-28px_inset]"></div>
-              <img
-                src={thumbnail}
-                alt="course thumbnail"
-                className="aspect-auto w-full"
-              />
-            </div>
-
-            <div className="z-30 my-5 flex flex-col justify-center gap-4 py-5 text-lg text-richblack-5">
-              <div>
-                <p className="text-4xl font-bold text-richblack-5 sm:text-[42px]">
-                  {courseName}
-                </p>
-              </div>
-
-              <p className="text-richblack-200">{courseDescription}</p>
-
-              <div className="text-md flex flex-wrap items-center gap-2">
-                <span className="text-yellow-25">{avgReviewCount}</span>
-
-                <RatingStars
-                  Review_Count={avgReviewCount}
-                  Star_Size={24}
-                />
-
-                <span>{`(${ratingAndReviews?.length ?? 0} reviews)`}</span>
-
-                <span>{`${studentsEnroled?.length ?? 0} students enrolled`}</span>
-              </div>
-
-              <div>
-                <p>Created By {instructorName}</p>
-              </div>
-
-              <div className="flex flex-wrap gap-5 text-lg">
-                <p className="flex items-center gap-2">
-                  <BiInfoCircle /> Created at {formatDate(createdAt)}
-                </p>
-
-                <p className="flex items-center gap-2">
-                  <HiOutlineGlobeAlt /> English
-                </p>
-              </div>
-            </div>
-
-            <div className="flex w-full flex-col gap-4 border-y border-y-richblack-500 py-4 lg:hidden">
-              <p className="space-x-3 pb-4 text-3xl font-semibold text-richblack-5">
-                Rs. {price}
-              </p>
-
-              <button className="yellowButton" onClick={handleBuyCourse}>
-                Buy Now
-              </button>
-
-              <button className="blackButton">Add to Cart</button>
-            </div>
+    <div className="w-full bg-richblack-900 text-richblack-5 font-inter pt-16">
+      {/* ========================================================= */}
+      {/* HERO SECTION                                              */}
+      {/* ========================================================= */}
+      <div className="relative w-full border-b border-richblack-700/80 bg-richblack-850/90 py-12 backdrop-blur-md">
+        <div className="mx-auto w-11/12 max-w-[1400px]">
+          {/* Breadcrumb Path */}
+          <div className="mb-6 flex items-center gap-2 text-xs font-semibold text-richblack-400">
+            <Link to="/" className="hover:text-yellow-50 transition-colors">Home</Link>
+            <span>/</span>
+            <Link to="/catalog/web-development" className="hover:text-yellow-50 transition-colors">Catalog</Link>
+            <span>/</span>
+            <span className="text-yellow-50 truncate max-w-[240px] sm:max-w-md">{courseName}</span>
           </div>
 
-          {/* Course Details Card */}
-          <div className="right-[1rem] top-[60px] mx-auto hidden min-h-[600px] w-1/3 max-w-[410px] translate-y-24 md:translate-y-0 lg:absolute lg:block">
-            <CourseDetailsCard
-              course={courseDetails}
-              setConfirmationModal={setConfirmationModal}
-              handleBuyCourse={handleBuyCourse}
-            />
+          {/* Already Purchased Alert Banner */}
+          {isEnrolled && (
+            <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-caribbeangreen-200/50 bg-caribbeangreen-200/10 p-4 sm:p-5 text-caribbeangreen-100 backdrop-blur-md shadow-lg">
+              <div className="flex items-center gap-3">
+                <FiCheckCircle className="text-2xl shrink-0" />
+                <div>
+                  <p className="font-extrabold text-sm sm:text-base text-caribbeangreen-100">
+                    You have already purchased this course!
+                  </p>
+                  <p className="text-xs text-richblack-200 mt-0.5">
+                    You have full lifetime enrollment. Resume your lectures or view course materials anytime in the classroom.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate(`/view-course/${courseId}`)}
+                className="shrink-0 rounded-xl bg-caribbeangreen-200 px-5 py-2.5 text-xs font-bold text-richblack-900 shadow-md hover:bg-caribbeangreen-100 transition-all"
+              >
+                Go To Classroom
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 items-start">
+            {/* Left Content (8 Cols) */}
+            <div className="lg:col-span-8 flex flex-col gap-4">
+              <span className="w-fit rounded-full bg-caribbeangreen-900/40 px-3 py-1 text-xs font-bold uppercase tracking-wider text-caribbeangreen-100 ring-1 ring-caribbeangreen-200/30">
+                Advanced Curriculum
+              </span>
+
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight">
+                {courseName}
+              </h1>
+
+              <p className="text-sm sm:text-base leading-relaxed text-richblack-200 max-w-2xl">
+                {courseDescription}
+              </p>
+
+              {/* Social Proof & Metrics */}
+              <div className="flex flex-wrap items-center gap-3 pt-2 text-sm">
+                <span className="font-bold text-yellow-50 text-base">{avgReviewCount}</span>
+                <RatingStars Review_Count={avgReviewCount} Star_Size={20} />
+                <span className="text-richblack-400">
+                  ({ratingAndReviews?.length ?? 0} ratings)
+                </span>
+                <span className="text-richblack-600">•</span>
+                <span className="text-richblack-200 font-medium">
+                  {studentsEnroled?.length ?? 0} students enrolled
+                </span>
+              </div>
+
+              {/* Instructor Credit & Meta */}
+              <div className="flex flex-wrap items-center gap-4 text-xs text-richblack-300 pt-2 border-t border-richblack-700/60 mt-2">
+                <span>Created by <strong className="text-white">{instructorName}</strong></span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <BiInfoCircle /> Last updated {formatDate(createdAt)}
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <HiOutlineGlobeAlt /> English [Auto-CC]
+                </span>
+              </div>
+
+              {/* Mobile View: Floating Card Embed */}
+              <div className="block lg:hidden mt-6">
+                <CourseDetailsCard
+                  course={courseDetails}
+                  setConfirmationModal={setConfirmationModal}
+                  handleBuyCourse={handleBuyCourse}
+                />
+              </div>
+            </div>
+
+            {/* Right Column: Desktop Sticky Purchase Module (4 Cols) */}
+            <div className="hidden lg:block lg:col-span-4 sticky top-24 z-20">
+              <CourseDetailsCard
+                course={courseDetails}
+                setConfirmationModal={setConfirmationModal}
+                handleBuyCourse={handleBuyCourse}
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="mx-auto box-content px-4 text-start text-richblack-5 lg:w-[1260px]">
-        <div className="mx-auto max-w-maxContentTab lg:mx-0 xl:max-w-[810px]">
-          {/* What You Will Learn */}
-          <div className="my-8 border border-richblack-600 p-8">
-            <p className="text-3xl font-semibold">What you'll learn</p>
-
-            <div className="mt-5">
-              <ReactMarkdown>
-                {whatYouWillLearn ?? ""}
-              </ReactMarkdown>
-            </div>
-          </div>
-
-          {/* Course Content */}
-          <div className="max-w-[830px]">
-            <div className="flex flex-col gap-3">
-              <p className="text-[28px] font-semibold">Course Content</p>
-
-              <div className="flex flex-wrap justify-between gap-2">
-                <div className="flex gap-2">
-                  <span>
-                    {courseContent?.length ?? 0} section(s)
-                  </span>
-
-                  <span>
-                    {totalNoOfLectures} lecture(s)
-                  </span>
-
-                  <span>
-                    {response.data?.totalDuration ?? "Duration unavailable"} total length
-                  </span>
-                </div>
-
-                <div>
-                  <button
-                    className="text-yellow-25"
-                    onClick={() => setIsActive([])}
-                  >
-                    Collapse all sections
-                  </button>
-                </div>
+      {/* ========================================================= */}
+      {/* DETAILED CONTENT & CURRICULUM SYLLABUS                    */}
+      {/* ========================================================= */}
+      <div className="mx-auto w-11/12 max-w-[1400px] py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="lg:col-span-8 space-y-12">
+            {/* What You'll Learn Box */}
+            <div className="rounded-2xl border border-richblack-700 bg-richblack-800/80 p-8 shadow-xl backdrop-blur-md">
+              <h2 className="text-2xl font-bold text-white mb-4">
+                What you'll architect in this course
+              </h2>
+              <div className="text-sm leading-relaxed text-richblack-200">
+                <ReactMarkdown>{whatYouWillLearn ?? ""}</ReactMarkdown>
               </div>
             </div>
 
-            {/* Course Details Accordion */}
-            <div className="py-4">
-              {courseContent?.map((section, index) => (
-                <CourseAccordionBar
-                  course={section}
-                  key={section?._id ?? index}
-                  isActive={isActive}
-                  handleActive={(id) =>
-                    setIsActive((previous) =>
-                      previous.includes(id)
-                        ? previous.filter((item) => item !== id)
-                        : [...previous, id]
-                    )
-                  }
-                />
-              ))}
+            {/* Course Content / Accordion */}
+            <div className="rounded-2xl border border-richblack-700 bg-richblack-800/80 p-6 sm:p-8 shadow-xl backdrop-blur-md">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-richblack-700/60 pb-4">
+                <div>
+                  <h2 className="text-2xl font-bold text-white">Curriculum Syllabus</h2>
+                  <p className="mt-1 text-xs text-richblack-400">
+                    {courseContent?.length ?? 0} section(s) • {totalNoOfLectures} lecture(s) • {response.data?.totalDuration ?? "Self-Paced"}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsActive([])}
+                  className="rounded-lg border border-richblack-600 bg-richblack-700 px-3 py-1.5 text-xs font-semibold text-yellow-50 hover:bg-richblack-600 transition-colors"
+                >
+                  Collapse All Sections
+                </button>
+              </div>
+
+              {/* Accordion List */}
+              <div className="space-y-3">
+                {courseContent?.map((section, index) => (
+                  <CourseAccordionBar
+                    course={section}
+                    key={section?._id ?? index}
+                    isActive={isActive}
+                    handleActive={(id) =>
+                      setIsActive((previous) =>
+                        previous.includes(id)
+                          ? previous.filter((item) => item !== id)
+                          : [...previous, id]
+                      )
+                    }
+                  />
+                ))}
+              </div>
             </div>
 
-            {/* Author Details */}
-            <div className="mb-12 py-4">
-              <p className="text-[28px] font-semibold">Author</p>
-
-              <div className="flex items-center gap-4 py-4">
+            {/* Author / Instructor Card */}
+            <div className="rounded-2xl border border-richblack-700 bg-richblack-800/80 p-6 sm:p-8 shadow-xl backdrop-blur-md">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-caribbeangreen-100 mb-4">
+                Lead Instructor
+              </h3>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
                 <img
                   src={
                     safeInstructor.image ||
                     `https://api.dicebear.com/5.x/initials/svg?seed=${encodeURIComponent(instructorName)}`
                   }
                   alt="Author"
-                  className="h-14 w-14 rounded-full object-cover"
+                  className="h-16 w-16 rounded-full object-cover ring-2 ring-richblack-600 shadow-md"
                 />
-
-                <p className="text-lg">{instructorName}</p>
+                <div className="space-y-1">
+                  <h4 className="text-lg font-bold text-white">{instructorName}</h4>
+                  <p className="text-xs text-richblack-300 leading-relaxed">
+                    {safeInstructor.additionalDetails?.about || "Senior software engineer and systems architect passionate about real-world developer education."}
+                  </p>
+                </div>
               </div>
-
-              <p className="text-richblack-50">
-                {safeInstructor.additionalDetails?.about ?? ""}
-              </p>
             </div>
           </div>
         </div>
       </div>
 
+      {/* Footer */}
       <Footer />
 
       {confirmationModal && (
         <ConfirmationModal modalData={confirmationModal} />
       )}
-    </>
+    </div>
   )
 }
 

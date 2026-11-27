@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import { useDropzone } from "react-dropzone"
 import { FiUploadCloud } from "react-icons/fi"
-import { useSelector } from "react-redux"
 
 import "video-react/dist/video-react.css"
 import { Player } from "video-react"
+import { getYouTubeEmbedUrl, isYouTubeUrl } from "../../../../utils/youtubeHelper"
 
 export default function Upload({
   name,
@@ -16,7 +16,6 @@ export default function Upload({
   viewData = null,
   editData = null,
 }) {
-  const { course } = useSelector((state) => state.course)
   const [selectedFile, setSelectedFile] = useState(null)
   const [previewSource, setPreviewSource] = useState(
     viewData ? viewData : editData ? editData : ""
@@ -49,14 +48,22 @@ export default function Upload({
   }
 
   useEffect(() => {
-    register(name, { required: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [register])
+    if (viewData) {
+      setPreviewSource(viewData)
+    } else if (editData && !selectedFile) {
+      setPreviewSource(editData)
+    }
+  }, [viewData, editData, selectedFile])
 
   useEffect(() => {
-    setValue(name, selectedFile)
+    register(name, { required: !editData && !viewData })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedFile, setValue])
+  }, [register, editData, viewData])
+
+  useEffect(() => {
+    setValue(name, selectedFile || editData || viewData || null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFile, setValue, editData, viewData])
 
   return (
     <div className="flex flex-col space-y-2">
@@ -66,8 +73,8 @@ export default function Upload({
 
       <div
         className={`${
-          isDragActive ? "bg-richblack-600" : "bg-richblack-700"
-        } flex min-h-[250px] cursor-pointer items-center justify-center rounded-md border-2 border-dotted border-richblack-500`}
+          isDragActive ? "bg-richblack-800 border-yellow-50" : "bg-richblack-900/50 border-richblack-600"
+        } flex min-h-[250px] cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed transition-all duration-200 hover:border-yellow-50/60`}
       >
         {previewSource ? (
           <div className="flex w-full flex-col p-6">
@@ -77,6 +84,15 @@ export default function Upload({
                 alt="Preview"
                 className="h-full w-full rounded-md object-cover"
               />
+            ) : isYouTubeUrl(previewSource) ? (
+              <div className="aspect-video w-full overflow-hidden rounded-md bg-black">
+                <iframe
+                  src={getYouTubeEmbedUrl(previewSource)}
+                  title="Lecture Video Preview"
+                  className="h-full w-full border-0"
+                  allowFullScreen
+                />
+              </div>
             ) : (
               <Player
                 aspectRatio="16:9"

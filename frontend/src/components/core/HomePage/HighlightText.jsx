@@ -1,10 +1,9 @@
 import React from 'react'
 
-const HighlightText = ({text}) => {
+const HighlightText = ({ text }) => {
   return (
-    <span className='font-bold text-richblue-200'>
-        {" "}
-        {text}
+    <span className="bg-gradient-to-r from-yellow-50 via-yellow-25 to-caribbeangreen-100 bg-clip-text text-transparent font-extrabold">
+      {" "}{text}{" "}
     </span>
   )
 }

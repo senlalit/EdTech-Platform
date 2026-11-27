@@ -87,8 +87,8 @@ function SignupForm() {
       <Tab tabData={tabData} field={accountType} setField={setAccountType} />
       {/* Form */}
       <form onSubmit={handleOnSubmit} className="flex w-full flex-col gap-y-4">
-        <div className="flex gap-x-4">
-          <label>
+        <div className="flex flex-col sm:flex-row gap-4">
+          <label className="w-full">
             <p className="mb-1 text-[0.875rem] leading-[1.375rem] text-richblack-5">
               First Name <sup className="text-pink-200">*</sup>
             </p>
@@ -105,7 +105,7 @@ function SignupForm() {
               className="w-full rounded-[0.5rem] bg-richblack-800 p-[12px] text-richblack-5"
             />
           </label>
-          <label>
+          <label className="w-full">
             <p className="mb-1 text-[0.875rem] leading-[1.375rem] text-richblack-5">
               Last Name <sup className="text-pink-200">*</sup>
             </p>
@@ -140,8 +140,8 @@ function SignupForm() {
             className="w-full rounded-[0.5rem] bg-richblack-800 p-[12px] text-richblack-5"
           />
         </label>
-        <div className="flex gap-x-4">
-          <label className="relative">
+        <div className="flex flex-col sm:flex-row gap-4">
+          <label className="relative w-full">
             <p className="mb-1 text-[0.875rem] leading-[1.375rem] text-richblack-5">
               Create Password <sup className="text-pink-200">*</sup>
             </p>
@@ -168,7 +168,7 @@ function SignupForm() {
               )}
             </span>
           </label>
-          <label className="relative">
+          <label className="relative w-full">
             <p className="mb-1 text-[0.875rem] leading-[1.375rem] text-richblack-5">
               Confirm Password <sup className="text-pink-200">*</sup>
             </p>
@@ -198,7 +198,7 @@ function SignupForm() {
         </div>
         <button
           type="submit"
-          className="mt-6 rounded-[8px] bg-yellow-50 py-[8px] px-[12px] font-medium text-richblack-900"
+          className="mt-6 w-full rounded-xl bg-yellow-50 py-3 px-4 text-sm font-bold text-richblack-900 transition-all duration-200 hover:bg-yellow-100 hover:shadow-[0_0_16px_rgba(255,214,10,0.3)] active:scale-95 shadow-md shadow-yellow-500/10"
         >
           Create Account
         </button>

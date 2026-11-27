@@ -177,14 +177,35 @@ exports.getAllCourses = async (req, res) => {
       { status: "Published" },
       {
         courseName: 1,
+        courseDescription: 1,
         price: 1,
         thumbnail: 1,
         instructor: 1,
         ratingAndReviews: 1,
         studentsEnrolled: 1,
+        category: 1,
+        tag: 1,
+        courseContent: 1,
+        instructions: 1,
+        whatYouWillLearn: 1,
+        status: 1,
+        createdAt: 1,
       }
     )
-      .populate("instructor")
+      .populate({
+        path: "instructor",
+        select: "firstName lastName email image",
+      })
+      .populate("category", "name description")
+      .populate("ratingAndReviews")
+      .populate({
+        path: "courseContent",
+        populate: {
+          path: "subSection",
+          select: "title timeDuration",
+        },
+      })
+      .sort({ createdAt: -1 })
       .exec()
 
     return res.status(200).json({
@@ -231,11 +252,15 @@ exports.getCourseDetails = async (req, res) => {
 
     let totalDurationInSeconds = 0
 
-    courseDetails.courseContent.forEach((content) => {
-      content.subSection.forEach((subSection) => {
-        totalDurationInSeconds +=
-          parseInt(subSection.timeDuration, 10) || 0
-      })
+    ;(courseDetails.courseContent || []).forEach((content) => {
+      if (content && Array.isArray(content.subSection)) {
+        content.subSection.forEach((subSection) => {
+          if (subSection) {
+            totalDurationInSeconds +=
+              parseInt(subSection.timeDuration, 10) || 0
+          }
+        })
+      }
     })
 
     return res.status(200).json({
@@ -294,11 +319,15 @@ exports.getFullCourseDetails = async (req, res) => {
 
     let totalDurationInSeconds = 0
 
-    courseDetails.courseContent.forEach((content) => {
-      content.subSection.forEach((subSection) => {
-        totalDurationInSeconds +=
-          parseInt(subSection.timeDuration, 10) || 0
-      })
+    ;(courseDetails.courseContent || []).forEach((content) => {
+      if (content && Array.isArray(content.subSection)) {
+        content.subSection.forEach((subSection) => {
+          if (subSection) {
+            totalDurationInSeconds +=
+              parseInt(subSection.timeDuration, 10) || 0
+          }
+        })
+      }
     })
 
     return res.status(200).json({
@@ -422,7 +451,15 @@ exports.getInstructorCourses = async (req, res) => {
 // Delete a course
 exports.deleteCourse = async (req, res) => {
   try {
-    const { courseId } = req.body
+    const courseId = req.body?.courseId || req.query?.courseId
+
+    if (!courseId) {
+      return res.status(400).json({
+        success: false,
+        message: "Course ID is required",
+      })
+    }
+
     const course = await Course.findById(courseId)
 
     if (!course) {
@@ -432,24 +469,54 @@ exports.deleteCourse = async (req, res) => {
       })
     }
 
-    for (const studentId of course.studentsEnrolled) {
-      await User.findByIdAndUpdate(studentId, {
+    // Unenroll students from the course
+    const students = Array.isArray(course.studentsEnrolled)
+      ? course.studentsEnrolled
+      : []
+
+    for (const studentId of students) {
+      if (studentId) {
+        await User.findByIdAndUpdate(studentId, {
+          $pull: { courses: courseId },
+        })
+      }
+    }
+
+    // Also pull from instructor's courses list
+    if (course.instructor) {
+      await User.findByIdAndUpdate(course.instructor, {
         $pull: { courses: courseId },
       })
     }
 
-    for (const sectionId of course.courseContent) {
+    // Pull from category's courses list
+    if (course.category) {
+      await Category.findByIdAndUpdate(course.category, {
+        $pull: { courses: courseId },
+      })
+    }
+
+    // Delete sections and sub-sections
+    const sections = Array.isArray(course.courseContent)
+      ? course.courseContent
+      : []
+
+    for (const sectionId of sections) {
+      if (!sectionId) continue
       const section = await Section.findById(sectionId)
 
-      if (section) {
+      if (section && Array.isArray(section.subSection)) {
         for (const subSectionId of section.subSection) {
-          await SubSection.findByIdAndDelete(subSectionId)
+          if (subSectionId) {
+            await SubSection.findByIdAndDelete(subSectionId)
+          }
         }
       }
 
       await Section.findByIdAndDelete(sectionId)
     }
 
+    // Delete the course
     await Course.findByIdAndDelete(courseId)
 
     return res.status(200).json({

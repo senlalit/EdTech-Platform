@@ -14,12 +14,12 @@ export default function RequirementsField({
   const [requirementsList, setRequirementsList] = useState([])
 
   useEffect(() => {
-    if (editCourse) {
-      setRequirementsList(course?.instructions)
+    if (editCourse && course?.instructions) {
+      setRequirementsList(Array.isArray(course.instructions) ? course.instructions : [])
     }
-    register(name, { required: true, validate: (value) => value.length > 0 })
+    register(name, { required: true, validate: (value) => value && value.length > 0 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [editCourse, course])
 
   useEffect(() => {
     setValue(name, requirementsList)

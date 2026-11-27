@@ -6,40 +6,42 @@ const { uploadImageToCloudinary } = require("../utils/imageUploader")
 // Create a new sub-section for a given section
 exports.createSubSection = async (req, res) => {
   try {
-    // Extract necessary information from the request body
-    const { sectionId, title, description } = req.body
-    const video = req.files.video
+    const { sectionId, title, description, videoUrl: bodyVideoUrl } = req.body
+    const videoFile = req.files?.video
+    const videoLink =
+      typeof req.body.video === "string" ? req.body.video : bodyVideoUrl
 
-    // Check if all necessary fields are provided
-    if (!sectionId || !title || !description || !video) {
+    if (!sectionId || !title || !description || (!videoFile && !videoLink)) {
       return res
-        .status(404)
+        .status(400)
         .json({ success: false, message: "All Fields are Required" })
     }
-    console.log(video)
 
-    // Upload the video file to Cloudinary
-    const uploadDetails = await uploadImageToCloudinary(
-      video,
-      process.env.FOLDER_NAME
-    )
-    console.log(uploadDetails)
-    // Create a new sub-section with the necessary information
+    let finalVideoUrl = videoLink
+    let duration = "600"
+
+    if (videoFile) {
+      const uploadDetails = await uploadImageToCloudinary(
+        videoFile,
+        process.env.FOLDER_NAME
+      )
+      finalVideoUrl = uploadDetails.secure_url
+      duration = `${uploadDetails.duration}`
+    }
+
     const SubSectionDetails = await SubSection.create({
       title: title,
-      timeDuration: `${uploadDetails.duration}`,
+      timeDuration: duration,
       description: description,
-      videoUrl: uploadDetails.secure_url,
+      videoUrl: finalVideoUrl,
     })
 
-    // Update the corresponding section with the newly created sub-section
     const updatedSection = await Section.findByIdAndUpdate(
       { _id: sectionId },
       { $push: { subSection: SubSectionDetails._id } },
       { new: true }
     ).populate("subSection")
 
-    // Return the updated section in the response
     return res.status(200).json({ success: true, data: updatedSection })
   } catch (error) {
     // Handle any errors that may occur during the process
@@ -79,6 +81,10 @@ exports.updateSubSection = async (req, res) => {
       )
       subSection.videoUrl = uploadDetails.secure_url
       subSection.timeDuration = `${uploadDetails.duration}`
+    } else if (typeof req.body.video === "string" && req.body.video.startsWith("http")) {
+      subSection.videoUrl = req.body.video
+    } else if (typeof req.body.videoUrl === "string" && req.body.videoUrl.startsWith("http")) {
+      subSection.videoUrl = req.body.videoUrl
     }
 
     await subSection.save()

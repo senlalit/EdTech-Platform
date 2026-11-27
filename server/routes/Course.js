@@ -88,7 +88,7 @@ router.post("/editCourse", auth, isInstructor, editCourse)
 router.get("/getAllCourses", getAllCourses)
 router.post("/getCourseDetails", getCourseDetails)
 router.get("/getInstructorCourses", auth, isInstructor, getInstructorCourses)
-router.post("/getFullCourseDetails", auth, isStudent, getFullCourseDetails)
+router.post("/getFullCourseDetails", auth, getFullCourseDetails)
 router.delete("/deleteCourse", auth, isInstructor, deleteCourse)
 
 // Course progress
