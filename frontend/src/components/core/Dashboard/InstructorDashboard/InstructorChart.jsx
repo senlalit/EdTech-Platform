@@ -26,7 +26,7 @@ export default function InstructorChart({ courses = [] }) {
     () =>
       validCourses.map((course, index) => ({
         ...course,
-        chartLabel: `${course.courseName || "Course"} (${index + 1})`,
+        chartLabel: course.courseName || `Course ${index + 1}`,
       })),
     [validCourses]
   )
@@ -64,22 +64,24 @@ export default function InstructorChart({ courses = [] }) {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
+      // Hide the crowded legend.
       legend: {
-        position: "bottom",
-        labels: {
-          color: "#DBDDEA",
-          padding: 12,
-          boxWidth: 14,
-          usePointStyle: true,
-        },
+        display: false,
       },
       tooltip: {
         callbacks: {
+          title(items) {
+            const index = items[0]?.dataIndex
+            if (index == null) return ""
+            const course = chartCourses[index]
+            return course?.courseName || `Course ${index + 1}`
+          },
           label(context) {
             const value = Number(context.raw) || 0
+
             return currChart === "income"
-              ? ` ${context.label}: ₹${value.toLocaleString("en-IN")}`
-              : ` ${context.label}: ${value} students`
+              ? `Income: ₹${value.toLocaleString("en-IN")}`
+              : `Students: ${value}`
           },
         },
       },
@@ -127,9 +129,16 @@ export default function InstructorChart({ courses = [] }) {
           No {currChart === "students" ? "student" : "income"} data available yet.
         </div>
       ) : (
-        <div className="relative mx-auto h-80 w-full max-w-md">
-          <Pie data={chartData} options={options} />
-        </div>
+        <>
+          <div className="relative mx-auto h-80 w-full max-w-md">
+            <Pie data={chartData} options={options} />
+          </div>
+
+          <p className="text-center text-sm text-richblack-300">
+            Hover over a chart section to see its course name and{" "}
+            {currChart === "students" ? "student count" : "income"}.
+          </p>
+        </>
       )}
     </div>
   )
