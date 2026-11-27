@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { FiUpload, FiImage } from "react-icons/fi"
+import { FiUpload } from "react-icons/fi"
 import { useDispatch, useSelector } from "react-redux"
 
 import { updateDisplayPicture } from "../../../../services/operations/SettingsAPI"

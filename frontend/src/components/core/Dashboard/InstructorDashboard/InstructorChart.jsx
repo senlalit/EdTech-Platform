@@ -20,16 +20,13 @@ const COLORS = [
 export default function InstructorChart({ courses = [] }) {
   const [currChart, setCurrChart] = useState("students")
 
-  const validCourses = Array.isArray(courses) ? courses : []
-
-  const chartCourses = useMemo(
-    () =>
-      validCourses.map((course, index) => ({
-        ...course,
-        chartLabel: course.courseName || `Course ${index + 1}`,
-      })),
-    [validCourses]
-  )
+  const chartCourses = useMemo(() => {
+    const validCourses = Array.isArray(courses) ? courses : []
+    return validCourses.map((course, index) => ({
+      ...course,
+      chartLabel: course.courseName || `Course ${index + 1}`,
+    }))
+  }, [courses])
 
   const chartData = useMemo(() => {
     const isStudentsChart = currChart === "students"
